@@ -155,7 +155,7 @@ fn put_back(current: &Arrangement, kind: PanelKind, remembered: &Arrangement) ->
     let current_together = current.clone().with_requests_together()?;
     let is_present = |slot: &Slot| *slot == Slot::Panel(kind) || current_together.slots().any(|other| other == slot);
     let candidate = remembered.clone().with_requests_together()?.keep(&is_present)?;
-    if !candidate.clone().without(kind)?.has_same_shape(&current_together) {
+    if !candidate.contains(kind) || !candidate.clone().without(kind)?.has_same_shape(&current_together) {
         return None;
     }
     if !current_together.contains(PanelKind::Requests) {

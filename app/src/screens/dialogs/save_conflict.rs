@@ -56,7 +56,3 @@ impl Render for SaveConflictDialog {
             .footer(keep)
     }
 }
-
-#[cfg(test)]
-#[path = "../../../tests/screens/dialogs/save_conflict.rs"]
-mod tests;

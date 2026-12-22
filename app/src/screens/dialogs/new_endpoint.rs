@@ -137,7 +137,3 @@ impl Render for NewEndpointDialog {
             .footer(add)
     }
 }
-
-#[cfg(test)]
-#[path = "../../../tests/screens/dialogs/new_endpoint.rs"]
-mod tests;

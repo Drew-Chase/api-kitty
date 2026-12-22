@@ -51,7 +51,12 @@ impl Workbench {
         Some(tab.panel.clone())
     }
 
-    fn request_tab(&mut self, key: &OperationKey, window: &mut Window, cx: &mut Context<Self>) -> Option<PanelHandle> {
+    pub(super) fn request_tab(
+        &mut self,
+        key: &OperationKey,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<PanelHandle> {
         if let Some(panel) = self.existing_tab(key) {
             return Some(panel);
         }

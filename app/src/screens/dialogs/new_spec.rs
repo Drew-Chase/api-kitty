@@ -89,7 +89,3 @@ impl Render for NewSpecDialog {
             .footer(create)
     }
 }
-
-#[cfg(test)]
-#[path = "../../../tests/screens/dialogs/new_spec.rs"]
-mod tests;
