@@ -1,5 +1,5 @@
 use gpui_kit::{
-    Context, Entity, Focusable, IntoElement, ParentElement, SharedString, Styled, Subscription, Window,
+    Context, Entity, EntityId, Focusable, IntoElement, ParentElement, SharedString, Styled, Subscription, Window,
     component::input::{InputEvent, InputState},
     div, px,
 };
@@ -91,7 +91,7 @@ impl ResponsePanel {
 
     fn finish_saving(
         &mut self,
-        field: gpui_kit::EntityId,
+        field: EntityId,
         name: &str,
         saved: Result<SavedExample, ExampleError>,
         cx: &mut Context<Self>,
@@ -107,7 +107,8 @@ impl ResponsePanel {
                 workspace.update(cx, |workspace, cx| workspace.notify_info(message, cx));
             }
             Err(error) => {
-                if let Some(dialog) = &mut self.save_example {
+                let saved_dialog = self.save_example.as_mut();
+                if let Some(dialog) = saved_dialog.filter(|dialog| dialog.name.entity_id() == field) {
                     dialog.is_saving = false;
                     dialog.error = Some(error.to_string().into());
                 }
