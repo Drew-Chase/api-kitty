@@ -4,7 +4,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use gpui_kit::{App, AppContext, AsyncApp, TitlebarOptions, WindowOptions};
+use gpui_kit::{App, AppContext, AsyncApp, TitlebarOptions, WindowDecorations, WindowOptions, point, px, size};
 
 use crate::file_picker::SystemFilePicker;
 use crate::screens::shell::Shell;
@@ -13,6 +13,8 @@ use crate::state::AppState;
 use crate::{APP_ID, commands, screens};
 
 const APP_NAME: &str = "API Kitten";
+const MIN_WIDTH: f32 = 960.;
+const MIN_HEIGHT: f32 = 600.;
 
 pub fn open_app(spec: Option<PathBuf>) -> ExitCode {
     let failed = Arc::new(AtomicBool::new(false));
@@ -42,22 +44,23 @@ pub fn open_app(spec: Option<PathBuf>) -> ExitCode {
 
 async fn start(spec: Option<PathBuf>, cx: &mut AsyncApp) -> anyhow::Result<()> {
     let backend = cx.background_spawn(async { Backend::open() }).await?;
-    let opening = cx.update(|cx| {
+    let (state, opening) = cx.update(|cx| {
         let services = Services::new(backend.storage, backend.http, cx.background_executor());
         let state = AppState::start(services, backend.settings, Rc::new(SystemFilePicker), cx);
         commands::register(cx);
-        let window = open_window(state.clone(), cx);
-        state.workspace.update(cx, |workspace, cx| {
-            if let Some(warning) = backend.warning {
-                workspace.notify_error(warning, cx);
-            }
-            if let Some(spec) = spec {
-                workspace.open(spec, cx);
-            }
-        });
-        window
+        let opening = open_window(state.clone(), cx);
+        (state, opening)
     });
-    opening.await
+    opening.await?;
+    state.workspace.update(cx, |workspace, cx| {
+        if let Some(warning) = backend.warning {
+            workspace.notify_error(warning, cx);
+        }
+        if let Some(spec) = spec {
+            workspace.open(spec, cx);
+        }
+    });
+    Ok(())
 }
 
 fn open_window(state: AppState, cx: &mut App) -> gpui_kit::Task<anyhow::Result<()>> {
@@ -65,8 +68,12 @@ fn open_window(state: AppState, cx: &mut App) -> gpui_kit::Task<anyhow::Result<(
         app_id: Some(APP_ID.to_owned()),
         titlebar: Some(TitlebarOptions {
             title: Some(APP_NAME.into()),
-            ..TitlebarOptions::default()
+            appears_transparent: true,
+            traffic_light_position: Some(point(px(12.), px(12.))),
         }),
+        window_decorations: Some(WindowDecorations::Client),
+        window_min_size: Some(size(px(MIN_WIDTH), px(MIN_HEIGHT))),
+        app_owns_titlebar_drag: true,
         ..WindowOptions::default()
     };
     let opening = gpui_kit::open_window(options, cx, |window, cx| cx.new(|cx| Shell::new(state, window, cx)));

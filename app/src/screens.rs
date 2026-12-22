@@ -26,6 +26,7 @@ use request::RequestPanel;
 use response::ResponsePanel;
 use schema_editor::{ExamplePanel, SchemaListPanel, SchemaPanel};
 use servers::{AuthPanel, ServersPanel};
+use shell::NoRequestPanel;
 use source_view::{FormPanel, SourcePanel};
 
 pub(crate) fn register_panels(cx: &mut App) {
@@ -36,6 +37,7 @@ pub(crate) fn register_panels(cx: &mut App) {
     register_face::<HistoryPanel>(cx);
     register_face::<ProblemsPanel>(cx);
     register_face::<RequestPanel>(cx);
+    register_face::<NoRequestPanel>(cx);
     register_face::<ResponsePanel>(cx);
     register_face::<ExamplePanel>(cx);
     register_face::<SchemaListPanel>(cx);
