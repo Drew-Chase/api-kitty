@@ -14,6 +14,8 @@ use crate::files::versioned;
 use crate::secrets::preferred_store;
 use crate::{SecretStore, SpecKey, StorageError};
 
+const SECRETS_LOCK: &str = ".secrets.lock";
+
 pub struct Storage {
     root: PathBuf,
     secrets: Arc<dyn SecretStore>,
@@ -48,6 +50,10 @@ impl Storage {
 
     pub(crate) fn lock(&self) -> Result<DirLock, StorageError> {
         DirLock::acquire(&self.root).map_err(StorageError::io(&self.root))
+    }
+
+    pub(crate) fn lock_secrets(&self) -> Result<DirLock, StorageError> {
+        DirLock::acquire_named(&self.root, SECRETS_LOCK).map_err(StorageError::io(&self.root))
     }
 
     pub(crate) fn read<T: DeserializeOwned>(&self, path: &Path) -> Option<T> {

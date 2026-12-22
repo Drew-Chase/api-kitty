@@ -193,6 +193,10 @@ impl Storage {
     pub fn save_drafts(&self, spec: &SpecKey, drafts: &serde_json::Value) -> Result<(), StorageError>;
     pub fn remember_endpoint_count(&self, path: &Path, count: u32) -> Result<(), StorageError>;
     pub fn forget_spec(&self, spec: &SpecKey) -> Result<(), StorageError>;
+    pub fn save_secret(&self, key: &SecretKey, value: &str) -> Result<(), StorageError>;
+    pub fn remove_secret(&self, key: &SecretKey) -> Result<(), StorageError>;
+    pub fn saved_secrets(&self, spec: &SpecKey) -> Result<Vec<SecretKey>, StorageError>;
+    pub fn forget_secrets(&self, spec: &SpecKey, also: &[SecretKey]) -> Result<(), StorageError>;
     pub fn secrets(&self) -> &dyn SecretStore;
 }
 pub struct SpecKey(..);
@@ -213,7 +217,8 @@ What the app must do:
 - Call the keychain only from a background thread. It can block while the system asks the user to unlock it.
 - Remove secrets from server URLs and error text before saving history or drafts.
 - Put the server in `SecretKey::field` when a value differs per server.
-- Delete a spec's secrets by key. `forget_spec` clears only history and drafts.
+- Save and remove secrets with `save_secret` and `remove_secret`, which keep a list of their names, never their values.
+  `forget_secrets` deletes everything listed plus the keys given to it. `forget_spec` clears only history and drafts.
 - Test with `open_at` and `SessionStore`. `API_KITTEN_DATA_DIR` moves the files, and `API_KITTEN_SECRETS=session` keeps the app away from the keychain.
 
 ### kitten_ui

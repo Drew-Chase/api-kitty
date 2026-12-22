@@ -13,8 +13,10 @@ settings.json
 recent.json
 history/<spec key>.json
 drafts/<spec key>.json
+secrets/<spec key>.json
 layouts/<hash of the view name>.json
 .lock
+.secrets.lock
 ```
 
 Each file is `{ "version": 1, "data": ... }`.
@@ -38,13 +40,19 @@ secrets last for the session and `secrets().persists()` is `false`.
   return an error, so good data isn't overwritten.
 - Keychain errors are rebuilt as text, because some `keyring` errors carry the stored
   secret.
+- The keychain can't be listed, so `secrets/<spec key>.json` names the secrets saved for a spec,
+  never their values. A name is written before its secret and dropped after it is removed, so a
+  crash leaves at worst a name with nothing behind it. A store that doesn't persist has no list.
+- `.secrets.lock` is held while a secret and its name change together, so two instances can't
+  interleave. It is separate from `.lock`, because an unlock prompt can hold it for minutes.
 - Secrets are stored as UTF-8 bytes, which doubles what fits in Windows Credential
   Manager (2560 bytes) compared with storing them as a password.
 
 ## What callers must know
 
-- `forget_spec` removes history and drafts. It can't remove secrets, because the keychain
-  can't be listed; remove those by `SecretKey`.
+- Save and remove secrets with `save_secret` and `remove_secret`, not through `secrets()`, so
+  their names are listed. `forget_secrets` deletes everything listed, plus the keys given to it.
+- `forget_spec` removes history and drafts only.
 - `SecretKey` has no server part. Put the server in `field` when a value differs by server.
 - History and drafts are stored as given. Leave secrets out of them, including ones inside
   server URLs and error messages.
