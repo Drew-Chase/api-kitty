@@ -1,0 +1,84 @@
+use kitten_http::{Auth, Secret};
+use serde_json::json;
+
+use super::{Redactor, is_sensitive_name, without_credentials};
+use crate::request::{BodyDraft, FieldDraft, RequestDraft};
+
+fn redactor(secret: &str) -> Redactor {
+    Redactor::new(&[Secret::new(secret)])
+}
+
+fn json_body(text: &str) -> RequestDraft {
+    RequestDraft {
+        body: BodyDraft {
+            text: text.to_owned(),
+            ..BodyDraft::default()
+        },
+        ..RequestDraft::default()
+    }
+}
+
+#[test]
+fn recognizes_names_that_hold_secrets() {
+    for name in [
+        "Authorization",
+        "X-Api-Key",
+        "access_token",
+        "userPassword",
+        "Set-Cookie",
+    ] {
+        assert!(is_sensitive_name(name), "{name}");
+    }
+    for name in ["author", "catId", "key", "Accept"] {
+        assert!(!is_sensitive_name(name), "{name}");
+    }
+}
+
+#[test]
+fn removes_credentials_from_addresses() {
+    assert_eq!(without_credentials("http://a:p@ss@host:1/x@y"), "http://host:1/x@y");
+    assert_eq!(without_credentials("/v1"), "/v1");
+}
+
+#[test]
+fn hides_every_written_form_of_a_secret() {
+    let redactor = redactor("p&ss \"1");
+    for text in ["p&ss \"1", "p%26ss+%221", "p%26ss%20%221", "p&ss \\\"1"] {
+        assert_eq!(redactor.hide(&format!("<{text}>")), "<hidden>");
+    }
+}
+
+#[test]
+fn hides_an_encoded_login() {
+    let login = Auth::Basic {
+        username: Secret::new("robin"),
+        password: Secret::new("hunter2"),
+    };
+    let mut echoed = json!({ "headers": ["Basic cm9iaW46aHVudGVyMg=="], "ok": true });
+    assert!(Redactor::default().and_auth(&[login]).hide_in_value(&mut echoed));
+    assert_eq!(echoed, json!({ "headers": ["Basic hidden"], "ok": true }));
+}
+
+#[test]
+fn stored_drafts_lose_typed_secrets() {
+    let mut draft = json_body("{\"name\": \"Mochi\", \"password\": \"hunter2\", \"note\": \"t0ken\"}");
+    draft.headers = vec![
+        FieldDraft::new("Authorization", "Bearer abc"),
+        FieldDraft::new("X-Note", "is t0ken"),
+    ];
+    let redacted = redactor("t0ken").draft(&draft);
+    let stored = serde_json::to_string(&redacted.draft).unwrap();
+    assert!(redacted.hides_values);
+    assert!(stored.contains("Mochi"));
+    for secret in ["hunter2", "t0ken", "abc"] {
+        assert!(!stored.contains(secret), "{secret}");
+    }
+}
+
+#[test]
+fn a_body_that_is_not_json_is_dropped_when_it_may_hold_a_secret() {
+    let redacted = redactor("x1").draft(&json_body("password: hunter2"));
+    assert!(redacted.draft.body.text.is_empty() && redacted.hides_values);
+    let harmless = redactor("x1").draft(&json_body("name: Mochi"));
+    assert!(harmless.draft.body.text == "name: Mochi" && !harmless.hides_values);
+}

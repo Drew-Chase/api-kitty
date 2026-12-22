@@ -1,0 +1,73 @@
+use std::path::PathBuf;
+use std::process::ExitCode;
+use std::rc::Rc;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use gpui_kit::{App, AppContext, AsyncApp, TitlebarOptions, WindowOptions};
+
+use crate::file_picker::SystemFilePicker;
+use crate::screens::shell::Shell;
+use crate::services::{Backend, Services};
+use crate::state::AppState;
+use crate::{APP_ID, commands};
+
+const APP_NAME: &str = "API Kitten";
+
+pub fn open_app(spec: Option<PathBuf>) -> ExitCode {
+    let failed = Arc::new(AtomicBool::new(false));
+    let has_failed = Arc::clone(&failed);
+    gpui_kit::application()
+        .with_assets(gpui_kit::assets::Assets)
+        .run(move |cx| {
+            gpui_kit::init(cx);
+            kitten_ui::init(cx);
+            cx.set_app_identity(APP_ID, APP_NAME);
+            cx.spawn(async move |cx| {
+                if let Err(error) = start(spec, cx).await {
+                    tracing::error!("{error}");
+                    has_failed.store(true, Ordering::Relaxed);
+                    cx.update(|cx| cx.quit());
+                }
+            })
+            .detach();
+        });
+    if failed.load(Ordering::Relaxed) {
+        ExitCode::FAILURE
+    } else {
+        ExitCode::SUCCESS
+    }
+}
+
+async fn start(spec: Option<PathBuf>, cx: &mut AsyncApp) -> anyhow::Result<()> {
+    let backend = cx.background_spawn(async { Backend::open() }).await?;
+    let opening = cx.update(|cx| {
+        let services = Services::new(backend.storage, backend.http, cx.background_executor());
+        let state = AppState::start(services, backend.settings, Rc::new(SystemFilePicker), cx);
+        commands::register(cx);
+        let window = open_window(state.clone(), cx);
+        state.workspace.update(cx, |workspace, cx| {
+            if let Some(warning) = backend.warning {
+                workspace.notify_error(warning, cx);
+            }
+            if let Some(spec) = spec {
+                workspace.open(spec, cx);
+            }
+        });
+        window
+    });
+    opening.await
+}
+
+fn open_window(state: AppState, cx: &mut App) -> gpui_kit::Task<anyhow::Result<()>> {
+    let options = WindowOptions {
+        app_id: Some(APP_ID.to_owned()),
+        titlebar: Some(TitlebarOptions {
+            title: Some(APP_NAME.into()),
+            ..TitlebarOptions::default()
+        }),
+        ..WindowOptions::default()
+    };
+    let opening = gpui_kit::open_window(options, cx, |window, cx| cx.new(|cx| Shell::new(state, window, cx)));
+    cx.spawn(async move |_| opening.await.map(|_| ()))
+}

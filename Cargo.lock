@@ -349,6 +349,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "async-channel",
+ "base64 0.23.1",
  "gpui-kit",
  "jiff 1.1.1",
  "kitten_contract",
@@ -360,8 +361,11 @@ dependencies = [
  "rfd",
  "serde",
  "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
  "tracing",
  "tracing-subscriber",
+ "url",
  "winresource",
 ]
 
