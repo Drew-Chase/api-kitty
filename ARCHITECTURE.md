@@ -207,3 +207,12 @@ What the app must do:
 ### kitten_ui
 
 `theme`, `text`, `pixel`, `icon`, `mascot` and one module per control. `kitten_ui::init(cx)` loads the fonts and installs the theme.
+
+### app
+
+What packaging and CI need from it:
+
+- The window app id is `io.github.drew_chase.ApiKitten` in release builds and `api-kitten-dev` in debug builds.
+- `api-kitten --version` prints the version and exits without opening a display.
+- Release builds on Windows set `windows_subsystem = "windows"`, so no console opens.
+- The Flatpak reaches files only through portals, so saving can't rely on creating a file beside the spec.
