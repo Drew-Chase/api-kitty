@@ -1,7 +1,6 @@
 mod auth_panel;
 mod forget_dialog;
 mod header;
-mod local_data;
 mod scheme_dialog;
 mod scheme_form;
 mod server_dialog;

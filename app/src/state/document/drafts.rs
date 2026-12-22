@@ -6,7 +6,9 @@ use kitten_http::Secret;
 use kitten_storage::{SpecKey, StorageError};
 
 use super::{DocumentEvent, OpenDocument};
-use crate::request::{BodySource, Redactor, RequestDraft, SavedDrafts, fill_body, prefill};
+use crate::request::{
+    ActiveServer, BodySource, CredentialSlot, Redactor, RequestDraft, SavedDrafts, credential_slots, fill_body, prefill,
+};
 use crate::state::OperationKey;
 use crate::worker::Reply;
 
@@ -149,9 +151,25 @@ impl OpenDocument {
         }
     }
 
+    pub fn reachable_slots(&self) -> Vec<CredentialSlot> {
+        let mut slots = self.credential_slots();
+        if let Some(url) = &self.server.custom_url {
+            let custom = ActiveServer {
+                template: url.clone(),
+                address: url.clone(),
+                label: String::new(),
+                is_custom: true,
+            };
+            let scope = custom.secret_scope();
+            let schemes = self.outline().security_schemes.iter();
+            slots.extend(schemes.flat_map(|scheme| credential_slots(scheme, &scope)));
+        }
+        slots
+    }
+
     pub fn forget_local_data(&mut self, cx: &mut Context<Self>) {
-        let slots = self.credential_slots();
-        self.vault.update(cx, |vault, cx| vault.clear(slots, cx));
+        let slots = self.reachable_slots();
+        self.vault.update(cx, |vault, cx| vault.forget(slots, cx));
         self.drafts = SavedDrafts::default();
         self.server = self.drafts.server.clone();
         self.drafts_timer = None;

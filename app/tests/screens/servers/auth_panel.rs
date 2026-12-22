@@ -56,6 +56,7 @@ fn a_typed_secret_stays_out_of_the_spec_and_the_data_folder(cx: &mut TestAppCont
     assert!(!std::fs::read_to_string(app.path("spec.yaml")).unwrap().contains(SECRET));
 
     let dialog = cx.update(|_, cx| cx.new(|cx| ForgetDialog::new(document.clone(), cx)));
+    cx.run_until_parked();
     let listed = dialog.update(cx, |dialog, cx| dialog.deletions(cx).join("\n"));
     assert!(listed.contains("cafeToken for Local"));
     assert!(!listed.contains(SECRET));
@@ -100,4 +101,27 @@ fn renaming_a_scheme_moves_its_saved_values(cx: &mut TestAppContext) {
     });
     assert_eq!(app.store.values(), [SECRET]);
     assert!(!document.read_with(cx, |document, _| document.spec().text().contains(SECRET)));
+}
+
+#[gpui_kit::test]
+fn the_forget_dialog_names_secrets_of_removed_schemes_without_values(cx: &mut TestAppContext) {
+    let app = TestApp::start(cx);
+    let document = app.open_text(SPEC, cx);
+    let vault = document.read_with(cx, |document, _| document.vault().clone());
+    let gone = CredentialSlot {
+        scheme: "goneToken".to_owned(),
+        server: "https://old.example".to_owned(),
+        field: CredentialField::Token,
+    };
+    vault.update(cx, |vault, cx| vault.set(gone, SECRET, cx));
+    wait(Duration::from_millis(500), cx);
+
+    let app = app.restart(cx);
+    let document = app.open_text(SPEC, cx);
+    let (_, cx) = open_panel(&app, cx);
+    let dialog = cx.update(|_, cx| cx.new(|cx| ForgetDialog::new(document.clone(), cx)));
+    cx.run_until_parked();
+    let listed = dialog.update(cx, |dialog, cx| dialog.deletions(cx).join("\n"));
+    assert!(listed.contains("Saved value: goneToken for https://old.example"));
+    assert!(!listed.contains(SECRET));
 }

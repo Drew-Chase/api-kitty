@@ -27,13 +27,13 @@ impl ValueRow {
     }
 }
 
-pub fn value_rows(schemes: &[SecurityScheme], servers: &[ActiveServer], limit: usize) -> Vec<ValueRow> {
+pub fn value_rows(schemes: &[SecurityScheme], servers: &[ActiveServer]) -> Vec<ValueRow> {
     let mut seen = HashSet::new();
     let mut rows = Vec::new();
     for scheme in schemes {
         for server in servers {
             for slot in credential_slots(scheme, &server.secret_scope()) {
-                if rows.len() == limit {
+                if rows.len() == MAX_VALUE_ROWS {
                     return rows;
                 }
                 if seen.insert(slot.clone()) {

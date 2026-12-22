@@ -3,9 +3,9 @@ use std::time::Duration;
 use gpui_kit::{Entity, TestAppContext};
 use kitten_spec::ParameterLocation;
 
-use crate::request::{BodySource, FieldDraft, RequestDraft};
-use crate::state::{OpenDocument, RequestSession};
-use crate::support::{SPEC, TestApp, at, book_visit, get_cat, wait};
+use crate::request::{BodySource, CredentialField, CredentialSlot, FieldDraft, RequestDraft};
+use crate::state::{DocumentEvent, OpenDocument, RequestSession};
+use crate::support::{SPEC, TestApp, at, book_visit, get_cat, record_events, wait};
 
 const SAVE_DELAY: Duration = Duration::from_secs(1);
 
@@ -103,4 +103,64 @@ fn local_data_can_be_forgotten(cx: &mut TestAppContext) {
     assert!(app.store.values().is_empty());
     assert!(!app.stored_text().contains("cat_typed"));
     assert_eq!(cat_id(&session, cx), "cat_mochi");
+}
+
+fn credential(scheme: &str, server: &str) -> CredentialSlot {
+    CredentialSlot {
+        scheme: scheme.to_owned(),
+        server: server.to_owned(),
+        field: CredentialField::Token,
+    }
+}
+
+#[gpui_kit::test]
+fn forgetting_reaches_secrets_the_spec_no_longer_names(cx: &mut TestAppContext) {
+    let app = TestApp::start(cx);
+    let document = app.open_text(SPEC, cx);
+    let vault = document.read_with(cx, |document, _| document.vault().clone());
+    vault.update(cx, |vault, cx| {
+        vault.set(credential("cafeToken", "http://localhost:1"), "one", cx);
+        vault.set(credential("gone", "https://old.example"), "two", cx);
+    });
+    wait(SAVE_DELAY, cx);
+    assert!(app.stored_text().contains("https://old.example"));
+
+    let app = app.restart(cx);
+    let document = app.open_text(SPEC, cx);
+    document.update(cx, |document, cx| document.forget_local_data(cx));
+    wait(SAVE_DELAY, cx);
+    assert!(app.store.values().is_empty());
+    assert!(!app.stored_text().contains("https://old.example"));
+}
+
+#[gpui_kit::test]
+fn a_pending_save_does_not_bring_a_forgotten_secret_back(cx: &mut TestAppContext) {
+    let app = TestApp::start(cx);
+    let document = app.open_text(SPEC, cx);
+    let vault = document.read_with(cx, |document, _| document.vault().clone());
+    let slot = credential("cafeToken", "http://localhost:1");
+    vault.update(cx, |vault, cx| vault.set(slot.clone(), "typed", cx));
+    document.update(cx, |document, cx| document.forget_local_data(cx));
+    wait(SAVE_DELAY, cx);
+    assert!(app.store.values().is_empty());
+    assert!(vault.read_with(cx, |vault, _| vault.get(&slot).is_none()));
+}
+
+#[gpui_kit::test]
+fn a_keychain_that_refuses_is_reported(cx: &mut TestAppContext) {
+    let app = TestApp::start(cx);
+    let document = app.open_text(SPEC, cx);
+    let vault = document.read_with(cx, |document, _| document.vault().clone());
+    vault.update(cx, |vault, cx| {
+        vault.set(credential("cafeToken", "http://localhost:1"), "one", cx);
+    });
+    wait(SAVE_DELAY, cx);
+    app.store.lock();
+    let events = record_events::<_, DocumentEvent>(&document, cx);
+    document.update(cx, |document, cx| document.forget_local_data(cx));
+    wait(SAVE_DELAY, cx);
+    assert!(events.borrow().iter().any(|event| {
+        matches!(event, DocumentEvent::Failed(message) if message.contains("Not every saved secret"))
+    }));
+    assert!(app.stored_text().contains("cafeToken"));
 }

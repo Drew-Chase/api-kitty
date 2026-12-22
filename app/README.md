@@ -201,8 +201,9 @@ An open request stays open when its operation leaves the spec, since that also h
 | `set_server_variable(template, name, value)` | |
 | `needed_credentials(&key, security_choice)` | The slots a request will use |
 | `credential_slots()` | Every slot, for the Auth panel |
+| `reachable_slots()` | Those, plus the custom server's when it isn't in use |
 | `vault()` | Where the values are |
-| `forget_local_data()` | Deletes the spec's drafts, history and secrets from this computer |
+| `forget_local_data()` | Deletes the spec's drafts, history and every secret saved for it, from this computer |
 
 `DocumentEvent`: `Changed(origin)`, `StatusChanged` (unsaved or changed on disk), `ProblemsChanged`, `ServerChanged`,
 `ActiveOperationChanged`, `OpenOperationsChanged`, `SchemaSelected`, `HistoryChanged`, `Reveal(pointer)`, `Saved`,
@@ -229,7 +230,8 @@ One per operation that was opened. Read `key()`, `draft()`, `exchange()`, `is_se
 
 The secrets of one document. `get(&slot)` reads what is in memory. Call `load(slots)` when a view that shows secrets
 opens, then redraw on `VaultEvent::Changed`. `set(slot, secret)` is saved 500 ms after the last keystroke, and
-`clear(slots)` deletes. `keeps_secrets()` is `false` when secrets only last until the app closes, either because there
+`clear(slots)` deletes. `indexed_slots()` names everything saved for the spec, including for servers and schemes it no
+longer has, and `filled_slots()` what is in memory. `keeps_secrets()` is `false` when secrets only last until the app closes, either because there
 is no keychain or because the spec has no file yet. The Auth panel should say so.
 
 `Secret` hides itself in debug output. Call `expose()` only to fill a masked field.
@@ -263,6 +265,9 @@ On macOS, Ctrl is Cmd except in Shift+Esc. A view that handles an action with `.
 
 - **Each credential belongs to one server address.** A token typed for staging is never sent to another host. Changing
   the address, a server variable included, asks for the credential again.
+- **The names of saved secrets are kept in local data**, because a keychain can't be listed. That is how "Forget local
+  data" reaches secrets of servers and schemes that are gone. A secret that can't be removed stays listed, and the
+  failure is shown.
 - **Stored drafts and history have no secrets.** Known secret values are replaced everywhere. Values with names such as
   `password`, `token` or `cookie` are blanked too, and so is a body that isn't JSON but may hold one. A secret typed in
   a field with an ordinary name can't be recognized.

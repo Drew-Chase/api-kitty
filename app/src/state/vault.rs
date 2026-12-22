@@ -3,11 +3,11 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use gpui_kit::{Context, EventEmitter, Task};
+use gpui_kit::{AppContext, Context, EventEmitter, Task};
 use kitten_http::Secret;
 use kitten_storage::{SecretKey, SpecKey, Storage, StorageError};
 
-use crate::request::CredentialSlot;
+use crate::request::{CredentialField, CredentialSlot};
 use crate::services::Services;
 
 const SAVE_DELAY: Duration = Duration::from_millis(500);
@@ -23,6 +23,7 @@ pub struct Vault {
     spec: Option<PathBuf>,
     values: HashMap<CredentialSlot, Secret>,
     unsaved: HashSet<CredentialSlot>,
+    forgotten: u64,
     save_timer: Option<Task<()>>,
 }
 
@@ -35,6 +36,7 @@ impl Vault {
             spec,
             values: HashMap::new(),
             unsaved: HashSet::new(),
+            forgotten: 0,
             save_timer: None,
         }
     }
@@ -75,6 +77,57 @@ impl Vault {
         cx.notify();
     }
 
+    pub fn filled_slots(&self) -> impl Iterator<Item = &CredentialSlot> {
+        let filled = self.values.iter().filter(|(_, secret)| !secret.is_empty());
+        filled.map(|(slot, _)| slot)
+    }
+
+    pub fn indexed_slots(&mut self, cx: &mut Context<Self>) -> Task<Result<Vec<CredentialSlot>, String>> {
+        let reading = self.spec.clone().map(|spec| {
+            self.services
+                .secrets
+                .run(move |storage| storage.saved_secrets(&SpecKey::for_path(&spec)))
+        });
+        cx.background_spawn(async move {
+            let keys = match reading {
+                Some(reading) => reading.wait().await.unwrap_or_else(|| Ok(Vec::new())),
+                None => Ok(Vec::new()),
+            };
+            let keys = keys.map_err(|error| format!("The list of saved secrets can't be read: {error}"))?;
+            Ok(keys.into_iter().filter_map(slot_of).collect())
+        })
+    }
+
+    pub(super) fn forget(&mut self, reachable: Vec<CredentialSlot>, cx: &mut Context<Self>) {
+        self.save_timer = None;
+        self.unsaved.clear();
+        self.forgotten += 1;
+        let mut slots: HashSet<_> = self.values.keys().cloned().collect();
+        slots.extend(reachable);
+        let blanks = slots.iter().map(|slot| (slot.clone(), Secret::default()));
+        self.values.extend(blanks);
+        if let Some(spec) = self.spec.clone() {
+            self.delete_saved(spec, slots, cx);
+        }
+        cx.emit(VaultEvent::Changed);
+        cx.notify();
+    }
+
+    fn delete_saved(&self, spec: PathBuf, slots: HashSet<CredentialSlot>, cx: &mut Context<Self>) {
+        let deleted = self.services.secrets.run(move |storage| {
+            let spec = SpecKey::for_path(&spec);
+            let keys: Vec<_> = slots.iter().map(|slot| secret_key(&spec, slot)).collect();
+            storage.forget_secrets(&spec, &keys)
+        });
+        cx.spawn(async move |vault, cx| {
+            if let Some(Err(error)) = deleted.wait().await {
+                let failed = VaultEvent::Failed(format!("Not every saved secret was deleted: {error}"));
+                let _ = vault.update(cx, |_, cx| cx.emit(failed));
+            }
+        })
+        .detach();
+    }
+
     pub(super) fn known_secrets(&self) -> impl Iterator<Item = &Secret> {
         self.values.values()
     }
@@ -84,6 +137,7 @@ impl Vault {
         slots: Vec<CredentialSlot>,
         cx: &mut Context<Self>,
     ) -> Task<Result<HashMap<CredentialSlot, Secret>, String>> {
+        let forgotten = self.forgotten;
         let unknown: Vec<_> = slots
             .iter()
             .filter(|slot| !self.values.contains_key(slot))
@@ -107,7 +161,9 @@ impl Vault {
             };
             let found = found.map_err(|error| format!("Saved secrets can't be read: {error}"))?;
             let values = vault.update(cx, |vault, cx| {
-                vault.remember(found, cx);
+                if vault.forgotten == forgotten {
+                    vault.remember(found, cx);
+                }
                 vault.values_of(&slots)
             });
             Ok(values.unwrap_or_default())
@@ -182,6 +238,21 @@ fn secret_key(spec: &SpecKey, slot: &CredentialSlot) -> SecretKey {
     }
 }
 
+fn slot_of(key: SecretKey) -> Option<CredentialSlot> {
+    let (field, server) = key.field.split_once(' ')?;
+    let fields = [
+        CredentialField::Token,
+        CredentialField::Username,
+        CredentialField::Password,
+        CredentialField::Key,
+    ];
+    Some(CredentialSlot {
+        field: fields.into_iter().find(|known| known.key() == field)?,
+        server: server.to_owned(),
+        scheme: key.scheme,
+    })
+}
+
 fn read_all(
     storage: &Arc<Storage>,
     spec: &Path,
@@ -202,9 +273,9 @@ fn write_all(storage: &Arc<Storage>, spec: &Path, changes: Vec<(CredentialSlot, 
     for (slot, secret) in changes {
         let key = secret_key(&spec, &slot);
         if secret.is_empty() {
-            storage.secrets().remove(&key)?;
+            storage.remove_secret(&key)?;
         } else {
-            storage.secrets().set(&key, secret.expose())?;
+            storage.save_secret(&key, secret.expose())?;
         }
     }
     Ok(())

@@ -11,11 +11,7 @@ fn the_active_server_comes_first_for_every_scheme(cx: &mut TestAppContext) {
         document.choose_server("https://{region}.whisker.example/v1", cx);
     });
     let titles: Vec<_> = document.read_with(cx, |document, _| {
-        let rows = value_rows(
-            &document.outline().security_schemes,
-            &servers_active_first(document),
-            100,
-        );
+        let rows = value_rows(&document.outline().security_schemes, &servers_active_first(document));
         rows.iter().map(|row| row.accessible_label()).collect()
     });
     assert_eq!(titles.len(), 8);

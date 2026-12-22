@@ -147,11 +147,7 @@ impl AuthPanel {
         };
         let document = document.read(cx);
         let outline = document.outline();
-        self.rows = value_rows(
-            &outline.security_schemes,
-            &servers_active_first(document),
-            MAX_VALUE_ROWS,
-        );
+        self.rows = value_rows(&outline.security_schemes, &servers_active_first(document));
         self.endpoint_counts = endpoint_counts(document);
         let mut items: Vec<_> = (0..outline.security_schemes.len()).map(Item::Scheme).collect();
         if items.is_empty() {
