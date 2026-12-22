@@ -16,6 +16,9 @@ use crate::{
     panels::{DemoPanel, Kind},
 };
 
+/// Height of the tab bar, border included.
+const TAB_BAR: Pixels = px(34.);
+
 pub struct KittenDock;
 
 impl DockAreaRenderer for KittenDock {
@@ -62,7 +65,9 @@ impl TabGroupRenderer for KittenTabs {
     fn render_tab_bar(&self, group: &TabGroupContext, _: &mut Window, cx: &mut App) -> AnyElement {
         let group = Rc::new(group.clone());
         let (border, accent) = (c(cx, "border"), c(cx, "accent"));
-        let mut bar = div().id("tabs").relative().flex().flex_none().h(px(34.)).bg(c(cx, "raised")).border_b_2().border_color(border);
+        let mut bar = div().id("tabs").relative().flex().flex_none().h(TAB_BAR).bg(c(cx, "raised")).border_b_2().border_color(border);
+        // The tabs scroll when they don't fit, so the zoom button stays in view
+        let mut tabs = div().id("tab-scroll").flex().flex_1().min_w_0().h_full().overflow_x_scroll();
         for ix in 0..group.panels().len() {
             let Some(kind) = kind_of(&group, ix, cx) else { continue };
             let active = ix == group.active_ix();
@@ -104,16 +109,17 @@ impl TabGroupRenderer for KittenTabs {
                 }),
                 None => tab,
             };
-            bar = bar.child(tab);
+            tabs = tabs.child(tab);
         }
         let (zoom, drop) = (group.clone(), group.clone());
-        bar.child(div().id("tab-space").flex_1().h_full().when(group.is_droppable(), |space| {
+        tabs = tabs.child(div().id("tab-space").flex_1().h_full().when(group.is_droppable(), |space| {
             space.drag_over::<DragPanel>(move |style, _, _, _| style.border_l_4().border_color(accent)).on_drop(move |drag: &DragPanel, window, cx| {
                 cx.stop_propagation();
                 drop.drop_panel(drag.clone(), None, true, window, cx)
             })
-        }))
-        .child(
+        }));
+        bar = bar.child(tabs);
+        bar.child(
             div()
                 .id(SharedString::from(format!("zoom-{}", kind_of(&group, group.active_ix(), cx).map_or("none", Kind::name))))
                 .flex()
@@ -133,7 +139,18 @@ impl TabGroupRenderer for KittenTabs {
     }
 
     fn render_drop_indicator(&self, drop: DropIndicator, _: &mut Window, cx: &mut App) -> Option<AnyElement> {
-        let (to, primary) = (drop.to(), c(cx, "primary"));
+        let primary = c(cx, "primary");
+        // `drop.to()` covers only the content below the tab bar, but the panel
+        // lands over the whole group, so work out the halves from the group.
+        let bounds = drop.bounds().size;
+        let (width, height) = (bounds.width, bounds.height + TAB_BAR);
+        let (left, top, w, h) = match drop.placement() {
+            Some(Placement::Left) => (px(0.), px(0.), width / 2., height),
+            Some(Placement::Right) => (width / 2., px(0.), width / 2., height),
+            Some(Placement::Top) => (px(0.), px(0.), width, height / 2.),
+            Some(Placement::Bottom) => (px(0.), height / 2., width, height / 2.),
+            None => (px(0.), px(0.), width, height),
+        };
         let label = match drop.placement() {
             Some(Placement::Left) => "Split left",
             Some(Placement::Right) => "Split right",
@@ -150,20 +167,21 @@ impl TabGroupRenderer for KittenTabs {
                 .size(px(32.))
                 .child(pixel_box(c(cx, if on { "primary" } else { "raised" }), c(cx, "control"), None))
         };
-        let bounds = drop.bounds().size;
+        // Deferred, because the content region clips what it holds
         Some(
-            div()
+            deferred(div()
                 .absolute()
-                .size_full()
-                .top_0()
+                .top(-TAB_BAR)
                 .left_0()
+                .w(width)
+                .h(height)
                 .child(
                     div()
                         .absolute()
-                        .left(to.origin().x)
-                        .top(to.origin().y)
-                        .w(to.size().width)
-                        .h(to.size().height)
+                        .left(left)
+                        .top(top)
+                        .w(w)
+                        .h(h)
                         .flex()
                         .items_center()
                         .justify_center()
@@ -181,15 +199,15 @@ impl TabGroupRenderer for KittenTabs {
                 .child(
                     div()
                         .absolute()
-                        .left(bounds.width / 2. - px(54.))
-                        .top(bounds.height / 2. - px(54.))
+                        .left(width / 2. - px(54.))
+                        .top(height / 2. - px(54.))
                         .size(px(108.))
                         .child(zone(0., 1., Some(Placement::Top), cx))
                         .child(zone(1., 0., Some(Placement::Left), cx))
                         .child(zone(1., 1., None, cx))
                         .child(zone(1., 2., Some(Placement::Right), cx))
                         .child(zone(2., 1., Some(Placement::Bottom), cx)),
-                )
+                ))
                 .into_any_element(),
         )
     }

@@ -103,8 +103,11 @@ pub fn pixel_box(fill_color: Hsla, border: Hsla, strip: Option<Hsla>) -> impl In
             let s = px(2.);
             let (x, y, w, h) = (b.origin.x, b.origin.y, b.size.width, b.size.height);
             let mut bar = |x, y, w, h, color| window.paint_quad(fill(Bounds::new(point(x, y), size(w, h)), color));
-            bar(x + s, y, w - s * 2., h, border);
-            bar(x, y + s, w, h - s * 2., border);
+            // Four separate bars, so a see-through fill has no border color under it
+            bar(x + s, y, w - s * 2., s, border);
+            bar(x + s, y + h - s, w - s * 2., s, border);
+            bar(x, y + s, s, h - s * 2., border);
+            bar(x + w - s, y + s, s, h - s * 2., border);
             bar(x + s, y + s, w - s * 2., h - s * 2., fill_color);
             if let Some(strip) = strip {
                 bar(x + s, y + h - s * 2., w - s * 2., s, strip);
