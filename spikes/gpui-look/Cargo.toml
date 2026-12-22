@@ -1,0 +1,17 @@
+[package]
+name = "gpui-look"
+version = "0.0.0"
+edition = "2024"
+publish = false
+description = "Throwaway test of the API Kitten design in GPUI. Not app code."
+
+[features]
+# Lets a script click, drag and take screenshots in the real window (debug builds)
+driver = ["gpui-kit/driver"]
+
+[dependencies]
+gpui-kit = "1.1"
+serde_json = "1"
+
+# Keep this test independent of any workspace the real app creates later
+[workspace]
