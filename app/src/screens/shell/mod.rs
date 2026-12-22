@@ -1,3 +1,5 @@
+mod workbench;
+
 use gpui_kit::{AppContext, Context, Entity, IntoElement, ParentElement, Render, Subscription, Window};
 use kitten_ui::frame;
 
