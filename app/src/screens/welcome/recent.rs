@@ -5,13 +5,13 @@ use gpui_kit::{
     App, InteractiveElement, IntoElement, KeyDownEvent, ParentElement, Role, StatefulInteractiveElement, Styled,
     Window, div, prelude::FluentBuilder, px,
 };
-use kitten_storage::Timestamp;
+
 use kitten_ui::layout::column;
 use kitten_ui::pixel::{FocusRing, PixelStyled};
 use kitten_ui::prelude::*;
 
 use super::path::shorten_path;
-use super::when::{describe_age, describe_endpoints};
+use super::when::describe_endpoints;
 use crate::state::RecentSpec;
 
 const PATH_CHARS: usize = 46;
@@ -20,7 +20,7 @@ const ROW_HEIGHT: f32 = 66.;
 pub fn recent_item(
     index: usize,
     spec: &RecentSpec,
-    now: Timestamp,
+    age: String,
     open: impl Fn(&mut Window, &mut App) + 'static,
     forget: impl Fn(&mut Window, &mut App) + 'static,
     window: &mut Window,
@@ -41,7 +41,7 @@ pub fn recent_item(
     } else {
         note(describe_endpoints(spec.endpoint_count).unwrap_or_default()).color(colors.text)
     };
-    let age = note(describe_age(spec.opened_at, now)).color(colors.muted);
+    let age = note(age).color(colors.muted);
     let forget_button = missing.then(|| {
         IconButton::new(("forget", index), Icon::Close, "Remove from recent list")
             .on_click(move |_, window, cx| forget(window, cx))

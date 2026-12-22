@@ -8,19 +8,27 @@ use gpui_kit::{
     Context, ExternalPaths, InteractiveElement, IntoElement, ParentElement, Render, Styled, Subscription, Window, div,
     prelude::FluentBuilder, px,
 };
-use kitten_storage::Timestamp;
+use jiff::{Timestamp, tz::TimeZone};
 use kitten_ui::layout::{card, column, line};
 use kitten_ui::prelude::*;
 use kitten_ui::progress::StepProgress;
+use kitten_ui::scroll;
 
 use crate::commands::NewSpec;
 use crate::state::{AppState, RecentSpec, WorkspaceEvent};
 use recent::recent_item;
+use when::describe_age;
 
 const COLUMN_GAP: f32 = 88.;
 const ACTIONS_WIDTH: f32 = 520.;
 const DROP_HEIGHT: f32 = 62.;
 const EMPTY_RECENT_HEIGHT: f32 = 66.;
+const RECENT_LIST_HEIGHT: f32 = 264.;
+
+struct Clock {
+    now: Timestamp,
+    zone: TimeZone,
+}
 
 pub struct Welcome {
     state: AppState,
@@ -53,8 +61,11 @@ impl Render for Welcome {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let opening = self.state.workspace.read(cx).is_opening();
         let recent: Vec<RecentSpec> = self.state.workspace.read(cx).recent().to_vec();
-        let now = Timestamp::now();
-        let rows = self.recent_rows(&recent, now, window, cx);
+        let clock = Clock {
+            now: Timestamp::now(),
+            zone: TimeZone::system(),
+        };
+        let rows = self.recent_rows(&recent, &clock, window, cx);
         let actions = self.actions(opening, rows, cx);
         div()
             .id("welcome")
@@ -140,7 +151,7 @@ impl Welcome {
     fn recent_rows(
         &self,
         recent: &[RecentSpec],
-        now: Timestamp,
+        clock: &Clock,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Vec<gpui_kit::AnyElement> {
@@ -150,10 +161,11 @@ impl Welcome {
             let forget_path = spec.path.clone();
             let open_state = self.state.workspace.clone();
             let forget_state = self.state.workspace.clone();
+            let age = describe_age(spec.opened_at, clock.now, &clock.zone);
             let element = recent_item(
                 index,
                 spec,
-                now,
+                age,
                 move |_, cx| open_state.update(cx, |workspace, cx| workspace.open(open_path.clone(), cx)),
                 move |_, cx| forget_state.update(cx, |workspace, cx| workspace.forget_recent(&forget_path, cx)),
                 window,
@@ -176,7 +188,10 @@ fn recent_card(rows: Vec<gpui_kit::AnyElement>, cx: &mut Context<Welcome>) -> im
             .child(note("No recent files yet").color(colors.muted))
             .into_any_element()
     } else {
-        column().children(rows).into_any_element()
+        scroll::vertical("recent-list")
+            .max_h(px(RECENT_LIST_HEIGHT))
+            .child(column().children(rows))
+            .into_any_element()
     };
     card(cx).child(content)
 }

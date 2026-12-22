@@ -1,24 +1,45 @@
 use super::*;
+use jiff::tz::offset;
 
-fn at(seconds: i64) -> Timestamp {
-    Timestamp::from_second(seconds).expect("a valid timestamp")
+fn at(text: &str) -> Timestamp {
+    text.parse().expect("a valid timestamp")
 }
 
-const DAY: i64 = 86_400;
+fn utc() -> TimeZone {
+    TimeZone::UTC
+}
 
 #[test]
 fn ages_read_as_plain_words() {
-    let now = at(100 * DAY);
-    assert_eq!(describe_age(at(100 * DAY - 60), now), "today");
-    assert_eq!(describe_age(at(99 * DAY - 5), now), "yesterday");
-    assert_eq!(describe_age(at(96 * DAY), now), "4 days ago");
-    assert_eq!(describe_age(at(90 * DAY), now), "last week");
-    assert_eq!(describe_age(at(60 * DAY), now), "5 weeks ago");
+    let now = at("2026-12-22T12:00:00Z");
+    assert_eq!(describe_age(at("2026-12-22T11:00:00Z"), now, &utc()), "today");
+    assert_eq!(describe_age(at("2026-12-18T12:00:00Z"), now, &utc()), "4 days ago");
+    assert_eq!(describe_age(at("2026-12-12T12:00:00Z"), now, &utc()), "last week");
+    assert_eq!(describe_age(at("2026-11-10T12:00:00Z"), now, &utc()), "6 weeks ago");
+}
+
+#[test]
+fn an_evening_yesterday_is_yesterday_the_next_morning() {
+    let opened = at("2026-12-21T22:00:00Z");
+    let morning = at("2026-12-22T08:00:00Z");
+    assert_eq!(describe_age(opened, morning, &utc()), "yesterday");
+}
+
+#[test]
+fn days_are_counted_in_the_local_zone() {
+    let zone = TimeZone::fixed(offset(10));
+    let opened = at("2026-12-21T22:00:00Z");
+    let evening = at("2026-12-22T10:00:00Z");
+    assert_eq!(describe_age(opened, evening, &zone), "today");
+    assert_eq!(describe_age(opened, evening, &utc()), "yesterday");
 }
 
 #[test]
 fn a_time_in_the_future_reads_as_today() {
-    assert_eq!(describe_age(at(10 * DAY), at(DAY)), "today");
+    assert_eq!(
+        describe_age(at("2026-12-23T10:00:00Z"), at("2026-12-22T10:00:00Z"), &utc()),
+        "today"
+    );
 }
 
 #[test]

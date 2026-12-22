@@ -1,10 +1,11 @@
-use kitten_storage::Timestamp;
+use jiff::{Timestamp, tz::TimeZone};
 
-const SECONDS_PER_DAY: i64 = 86_400;
-const DAYS_PER_WEEK: i64 = 7;
+const DAYS_PER_WEEK: i32 = 7;
 
-pub fn describe_age(opened_at: Timestamp, now: Timestamp) -> String {
-    let days = (now.as_second() - opened_at.as_second()).max(0) / SECONDS_PER_DAY;
+pub fn describe_age(opened_at: Timestamp, now: Timestamp, zone: &TimeZone) -> String {
+    let opened = opened_at.to_zoned_datetime(zone.clone()).date();
+    let today = now.to_zoned_datetime(zone.clone()).date();
+    let days = opened.until(today).map_or(0, |span| span.get_days()).max(0);
     match days {
         0 => "today".to_owned(),
         1 => "yesterday".to_owned(),
