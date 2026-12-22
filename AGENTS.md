@@ -112,7 +112,8 @@ When reasoning about a change or answering a question about impact, work through
   - `cargo test`
   - `cargo run`
 - Regenerate design assets with `node .design/tools/build.mjs`, and screenshots with
-  `node .design/tools/export.mjs`. Do not hand-edit generated files.
+  `node .design/tools/export.mjs`. Run `node .design/tools/check.mjs` after changing
+  the mockups. Do not hand-edit generated files.
 - Tests must not touch real user directories or real app data
 - Never commit secrets, tokens, or credentials
 - Never use Python for any tooling or scripts
