@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=API Kitten
+GenericName=API client
+Comment=Create and test API endpoints
+Exec=api-kitten
+Icon=io.github.drew_chase.ApiKitten
+Terminal=false
+Categories=Development;
+Keywords=OpenAPI;REST;HTTP;API;
+StartupWMClass=io.github.drew_chase.ApiKitten

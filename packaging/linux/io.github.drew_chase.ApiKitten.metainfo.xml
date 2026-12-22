@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.drew_chase.ApiKitten</id>
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT</project_license>
+  <name>API Kitten</name>
+  <summary>Create and test API endpoints</summary>
+  <developer id="io.github.drew_chase">
+    <name>Drew Chase</name>
+  </developer>
+  <description>
+    <p>API Kitten is a desktop app for creating and testing API endpoints. Your OpenAPI file is the document.</p>
+  </description>
+  <launchable type="desktop-id">io.github.drew_chase.ApiKitten.desktop</launchable>
+  <url type="homepage">https://github.com/drew-chase/api-kitty</url>
+  <url type="bugtracker">https://github.com/drew-chase/api-kitty/issues</url>
+  <content_rating type="oars-1.1"/>
+  <provides>
+    <binary>api-kitten</binary>
+  </provides>
+</component>

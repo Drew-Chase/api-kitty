@@ -3,11 +3,17 @@ name = "api-kitten"
 version = "0.1.0"
 edition.workspace = true
 publish.workspace = true
+license.workspace = true
+repository.workspace = true
 description = "Create and test API endpoints. Your OpenAPI file is the document."
 autotests = false
 
 [features]
 driver = ["gpui-kit/driver"]
+
+[build-dependencies]
+packager = { path = "../tools/packager" }
+winresource = "0.1"
 
 [dependencies]
 kitten_spec.workspace = true
@@ -24,3 +30,46 @@ serde.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
+
+[package.metadata.deb]
+name = "api-kitten"
+maintainer = "Drew Chase <drew-chase@users.noreply.github.com>"
+copyright = "2026 Drew Chase"
+license-file = ["../LICENSE", "0"]
+section = "devel"
+priority = "optional"
+extended-description = "A desktop app for creating and testing API endpoints. Your OpenAPI file is the document."
+depends = "$auto, libwayland-client0, libvulkan1"
+recommends = "libegl1, libwayland-egl1, mesa-vulkan-drivers, xdg-desktop-portal"
+assets = [
+  ["../target/package/linux/usr/bin/api-kitten", "usr/bin/", "755"],
+  ["../target/package/linux/usr/share/**/*", "usr/share/", "644"],
+]
+
+[package.metadata.generate-rpm]
+name = "api-kitten"
+license = "MIT"
+summary = "Create and test API endpoints"
+auto-req = "disabled"
+url = "https://github.com/drew-chase/api-kitty"
+assets = [
+  { source = "../target/package/linux/usr/bin/api-kitten", dest = "/usr/bin/api-kitten", mode = "755" },
+  { source = "../target/package/linux/usr/share/applications/*", dest = "/usr/share/applications/", mode = "644" },
+  { source = "../target/package/linux/usr/share/metainfo/*", dest = "/usr/share/metainfo/", mode = "644" },
+  { source = "../target/package/linux/usr/share/licenses/api-kitten/*", dest = "/usr/share/licenses/api-kitten/", mode = "644" },
+  { source = "../target/package/linux/usr/share/icons/**/*", dest = "/usr/share/icons/", mode = "644" },
+]
+
+[package.metadata.generate-rpm.requires]
+libwayland-client = "*"
+vulkan-loader = "*"
+libxkbcommon = "*"
+libxkbcommon-x11 = "*"
+libxcb = "*"
+glibc = ">= 2.35"
+
+[package.metadata.generate-rpm.recommends]
+libglvnd-egl = "*"
+libwayland-egl = "*"
+mesa-vulkan-drivers = "*"
+xdg-desktop-portal = "*"
