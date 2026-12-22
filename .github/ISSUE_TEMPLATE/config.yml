@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Architecture
+    url: https://github.com/drew-chase/api-kitty/blob/master/ARCHITECTURE.md
+    about: How the crates fit together and the decisions already made.
+  - name: Design
+    url: https://github.com/drew-chase/api-kitty/blob/master/.design/README.md
+    about: The screens, the design system and the open design questions.

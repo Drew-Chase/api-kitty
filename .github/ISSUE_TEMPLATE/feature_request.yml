@@ -1,0 +1,71 @@
+name: Feature request
+description: Suggest a new feature or an improvement to an existing one.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the idea! Please search the [existing issues](https://github.com/drew-chase/api-kitty/issues?q=is%3Aissue) first, in case someone has already asked for it. If so, add a reaction to that issue instead.
+
+  - type: markdown
+    attributes:
+      value: |
+        > **Do not paste tokens, passwords, API keys or private OpenAPI files into this issue.** Anyone can read this page.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: Describe what you are trying to do and what gets in the way today.
+      placeholder: I want to check a 404 response against my spec, but the app only shows the status code.
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: What would you like to happen?
+      description: Describe the feature or change you have in mind.
+      placeholder: A line under the response status that says whether the spec describes this status.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you have considered
+      description: Other ways to solve the problem, or how other API tools handle it.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Which part of the app this is about.
+      options:
+        - Spec editing (form and source views)
+        - Sending requests
+        - Response checks against the spec
+        - Servers and authentication
+        - Secrets and local settings
+        - Docking and panel layout
+        - Appearance and fonts
+        - Packaging and installation
+        - Documentation
+        - Something else
+    validations:
+      required: true
+
+  - type: textarea
+    id: mockups
+    attributes:
+      label: Mockups or examples
+      description: Drag in sketches, screenshots or links that show what you mean.
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched the existing issues and this has not been requested.
+          required: true

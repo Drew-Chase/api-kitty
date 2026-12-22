@@ -1,0 +1,164 @@
+name: Bug report
+description: Something in API Kitten is broken, crashes, or does not work as it should.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a problem. The more of this form you fill in, the faster it can be fixed.
+
+        Please search the [existing issues](https://github.com/drew-chase/api-kitty/issues?q=is%3Aissue) first, in case it has already been reported.
+
+  - type: markdown
+    attributes:
+      value: |
+        > **Do not paste tokens, passwords, API keys or private OpenAPI files into this issue.** Anyone can read this page. Replace real values with placeholders such as `YOUR_TOKEN`, and remove private names, URLs and data from any spec before you share an excerpt.
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: A clear description of the problem.
+      placeholder: When I save a YAML spec that has comments, the comments above the servers list disappear.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The exact steps that make the problem happen. Say whether you were in the form view or the source view.
+      placeholder: |
+        1. Open a spec file
+        2. Switch to the source view
+        3. Edit the servers section
+        4. Save
+        5. ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+      placeholder: The comments should still be in the file after saving.
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: API Kitten version
+      description: The version or commit you built, for example 0.1.0, or the output of `git rev-parse --short HEAD` in your clone.
+      placeholder: 0.1.0 (commit 1a2b3c4)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Windows
+        - macOS
+        - Linux
+    validations:
+      required: true
+
+  - type: input
+    id: os-version
+    attributes:
+      label: Operating system version
+      description: For Linux, include the distribution and the desktop, and whether it runs Wayland or X11.
+      placeholder: Windows 11 24H2 / macOS 15.2 / Fedora 42, GNOME on Wayland
+    validations:
+      required: true
+
+  - type: dropdown
+    id: architecture
+    attributes:
+      label: Processor architecture
+      options:
+        - x86-64
+        - ARM64
+        - Other (say below)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: openapi-version
+    attributes:
+      label: OpenAPI version of the spec
+      description: The openapi line at the top of the file, for example 3.0.3 or 3.1.0.
+      options:
+        - "3.0.x"
+        - "3.1.x"
+        - Not sure
+        - No spec open
+    validations:
+      required: true
+
+  - type: dropdown
+    id: spec-format
+    attributes:
+      label: Spec format
+      options:
+        - YAML
+        - JSON
+        - Not applicable
+    validations:
+      required: true
+
+  - type: dropdown
+    id: install-type
+    attributes:
+      label: How do you run API Kitten?
+      options:
+        - Portable build
+        - Installer or package
+        - Built from source
+        - Other (say below)
+    validations:
+      required: true
+
+  - type: textarea
+    id: spec-excerpt
+    attributes:
+      label: Spec excerpt (if the problem involves a spec)
+      description: The smallest part of the OpenAPI file that shows the problem. Remove secrets and private names first.
+      render: yaml
+      placeholder: |
+        paths:
+          /visits:
+            get:
+              ...
+
+  - type: textarea
+    id: errors
+    attributes:
+      label: Error messages
+      description: Any error or warning the app shows, copied exactly.
+
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots or video
+      description: Drag images or a short recording into this box. Blur or remove anything private first.
+      placeholder: Drop screenshots here
+
+  - type: textarea
+    id: additional
+    attributes:
+      label: Anything else?
+      description: Anything else that might help, such as when it started happening, or whether it worked in an earlier version.
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched the existing issues and this has not been reported.
+          required: true
+        - label: I removed tokens, passwords, API keys and private data from everything I pasted or attached.
+          required: true
