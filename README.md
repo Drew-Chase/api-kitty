@@ -43,7 +43,7 @@ cargo build
 cargo run -p api-kitten
 ```
 
-The `just` recipes are being written. `just dev` runs the app, `just test` runs the tests, `just lint` runs Clippy and `just package` builds the release packages.
+`just` lists every recipe. `just dev` runs the app, `just test` runs the tests, `just lint` runs Clippy and `just package` builds the release packages.
 
 ## Documentation
 
