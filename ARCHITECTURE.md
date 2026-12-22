@@ -151,12 +151,14 @@ impl PendingRequest { pub fn cancel_handle(&self) -> CancelHandle; }
 impl Future for PendingRequest { type Output = Result<HttpResponse, HttpError>; }
 pub struct CancelHandle { .. }
 impl CancelHandle { pub fn cancel(&self); }
-pub enum HttpError { InvalidUrl(..), Cancelled, TimedOut(..), NoConnection(..), Tls(..), Other(..) }
+pub enum HttpError { InvalidUrl(..), InvalidMethod(..), InvalidHeaderName(..), InvalidHeaderValue(..), MissingPathValues(Vec<String>), File { .. }, Cancelled, TimedOut(..), NoConnection(..), Tls(..), Other(..) }
 pub fn fill_path(template: &str, values: &[(String, String)]) -> Result<String, HttpError>;
 pub fn to_curl(request: &HttpRequest) -> String;
 ```
 
-`PendingRequest` can be awaited from any executor. `Secret` prints as `[hidden]`, and `to_curl` leaves placeholders in place of secrets.
+`PendingRequest` can be awaited from any executor. `Secret` prints as `[hidden]`, and `to_curl` leaves placeholders in place of secrets. Build requests with `HttpRequest::new` and `RequestOptions::default()`.
+
+A timeout of zero expires at once, so never use it to mean "no limit". Secrets typed straight into a path, query pair or body can't be recognized as secrets.
 
 ### kitten_storage
 

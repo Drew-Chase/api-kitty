@@ -1,0 +1,17 @@
+# kitten_http
+
+Sends requests for API Kitten. These are the choices the code can't explain on its own.
+
+- **Redirects are followed by hand.** reqwest's own policy keeps custom API key headers when the host changes. Here, leaving the origin drops `Authorization`, `Cookie`, headers from `Auth::Header`, any header whose name looks like a credential, and query secrets echoed in `Location`. A move from `http` to `https` on the same host and default ports keeps them.
+- **Responses are decompressed here, not by reqwest.** reqwest removes `Content-Encoding` and `Content-Length` when it decompresses, and the app shows every header. `max_body_bytes` counts decompressed bytes.
+- **`final_url` is safe to show and store.** Query auth values read `hidden` and user names and passwords are removed.
+
+## Limits
+
+- Header names arrive in lower case, and repeats are grouped by name.
+- `reason` is the standard phrase for the status, not the one the server sent.
+- Header values that aren't UTF-8 are read as Latin-1.
+- Cookies set during a redirect chain are not carried to the next hop.
+- A 307 or 308 redirect resends the body, even to another host.
+- The system proxy settings apply.
+- `to_curl` omits the default `User-Agent` and `Accept`, so curl sends its own.

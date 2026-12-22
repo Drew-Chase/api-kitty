@@ -2,22 +2,28 @@
 name = "kitten_http"
 version = "0.1.0"
 edition.workspace = true
+license.workspace = true
 publish.workspace = true
 autotests = false
 
 [dependencies]
+async-compression = { version = "0.4", features = ["tokio", "gzip", "brotli", "zlib"] }
 base64.workspace = true
 bytes.workspace = true
 futures.workspace = true
+percent-encoding = "2"
 reqwest.workspace = true
-serde.workspace = true
-serde_json.workspace = true
+rustls = { version = "0.23", default-features = false }
 thiserror.workspace = true
-tokio.workspace = true
-tokio-util.workspace = true
+tokio = { workspace = true, features = ["fs", "io-util"] }
+tokio-util = { workspace = true, features = ["io"] }
 tracing.workspace = true
 url.workspace = true
 
 [dev-dependencies]
+rcgen = "0.14"
 tempfile.workspace = true
+tokio = { workspace = true, features = ["net", "io-util"] }
+tokio-rustls = "0.26"
+tracing-subscriber.workspace = true
 wiremock.workspace = true
