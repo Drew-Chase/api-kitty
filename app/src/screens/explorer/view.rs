@@ -97,7 +97,7 @@ impl ExplorerPanel {
                 .on_click(|_, window, cx| window.dispatch_action(Box::new(NewEndpoint), cx));
             return self.message("No endpoints yet. Add the first one.", Some(add), cx);
         }
-        let clear = Button::new("clear-filter", "Show all")
+        let clear = Button::new("clear-filter", "Clear filter")
             .on_click(cx.listener(|panel, _, window, cx| panel.clear_filter(window, cx)));
         self.message("No endpoints match the filter.", Some(clear), cx)
     }

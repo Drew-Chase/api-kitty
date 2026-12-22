@@ -1,3 +1,5 @@
+use std::sync::{Arc, LazyLock};
+
 use gpui_kit::{
     AnyElement, App, Font, FontFeatures, FontWeight, Hsla, IntoElement, ParentElement, RenderOnce, SharedString,
     Styled, StyledText, TextRun, UnderlineStyle, Window, div, font, prelude::FluentBuilder, px,
@@ -214,9 +216,15 @@ impl RenderOnce for Text {
 pub(crate) fn weighted(family: &'static str, weight: FontWeight) -> Font {
     Font {
         weight,
-        features: FontFeatures::disable_ligatures(),
+        features: without_ligatures(),
         ..font(family)
     }
+}
+
+fn without_ligatures() -> FontFeatures {
+    static FEATURES: LazyLock<FontFeatures> =
+        LazyLock::new(|| FontFeatures(Arc::new(vec![("calt".to_owned(), 0), ("liga".to_owned(), 0)])));
+    FEATURES.clone()
 }
 
 fn thickening(bold: bool, size: f32) -> Option<f32> {
