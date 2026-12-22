@@ -35,38 +35,66 @@ Ids: `theme`, `font`, `save`, `restore`, `reset`, `send-book`, `send-cat`,
 `tab-<panel>` and `zoom-<panel>`, where the panels are `endpoints`, `book`, `cat`,
 `response`, `docs` and `history`.
 
-## Found by reading the gpui-kit 1.1 source
+### On Linux
 
-Not yet confirmed by running it.
+`screenshot` fails: GPUI has no `render_to_image` for Linux windows, although the
+`gpui-kit` docs say it does. The rest of the driver works. The window class is
+`api-kitten-dev`, so a window manager rule can float it.
+
+To test without a visible window, and without the real mouse getting in the way, run
+the app in a headless `gamescope` with `WAYLAND_DISPLAY` unset inside it and
+`ENABLE_GAMESCOPE_WSI=0`. Capture the window with ImageMagick's `import` on that
+`DISPLAY`. `GPUI_X11_SCALE_FACTOR=1.5` sets the display scaling.
+
+## Results
+
+Dragging was tested on 2026-12-22 on Linux, by script, at 1280x800. Most of it ran on
+the X11 backend in headless `gamescope`; the first drop tests ran on Wayland. The
+fixes below have not been run on Windows yet.
+
+- [x] Corners, icons and fonts match `.design/exports` in both themes, except bold text on Linux (see below)
+- [x] Theme switching, and all three interface fonts
+- [x] Digits stay in JetBrains Mono with the pixel font
+- [x] Dragging a tab: split on each side, add as tab, reorder both ways
+- [x] The drop preview lines up with where the panel lands, after a fix
+- [x] Docking to the left, right and bottom window edges
+- [x] "Send (n)" keeps its count after a move and after restore
+- [x] Save, reset, restore and zoom. Restore brings back the exact sizes and tab order
+- [x] Resizing down to the minimum panel size, with one library problem (see below)
+- [x] Sharp pixels at 125% and 150%. At 125% a 2px line is 2 or 3 screen pixels, so slightly uneven but not blurry
+
+### What the app has to do itself
+
+The test now does all of these.
+
+- **Draw the preview over the whole group.** The dock's own bounds leave out the tab
+  bar, and its content area clips, so the preview is drawn with `deferred`.
+- **Cancel a drag on Esc.** Neither GPUI nor the dock does it. Use
+  `cx.intercept_keystrokes` with `cx.stop_active_drag`.
+- **Dock to window edges**, including the preview. The dock rescales a size passed to
+  `InsertTarget::Split` (300px became 243px), so set the shares afterwards with
+  `set_split_sizes`.
+- **Scroll the tab bar**, or many tabs push the panel's buttons out of view. The active
+  tab is not scrolled into view yet.
+
+### Problems left
+
+- **Bold text on Linux.** GPUI draws variable fonts at their default weight there, so
+  method labels and status codes are too thin. Both design fonts are variable. Shipping
+  separate font files for the bold weights should fix it. Not tried.
+- **Minimum size of nested splits.** The dock enforces 100px for each panel, but not for
+  a split holding several. Dragging a divider all the way can push a panel out of the
+  window. The size is fixed, so the design's 200x90 also needs our own handling.
+- **Drop zones** are the outer 35%, not the design's 25%, and left and right win over
+  top and bottom in the corners. Changing that means handling the drop ourselves.
+- **Drop zone markers** are plain squares here. The mockup shows the direction in each.
+
+## Other notes on gpui-kit 1.1
 
 - The base dock paints nothing itself. `DockAreaRenderer` and `TabGroupRenderer` supply
   the whole appearance, including the tab bar and drop preview.
-- Dropping on a panel's edge does split it. The zones are the outer 35%, with left and
-  right tested before top and bottom. The mockup uses the nearest edge within 25%.
-- Dropping in the center adds a tab.
-- The minimum panel size is 100px (`PANEL_MIN_SIZE`). The mockup uses 200x90.
-- There is no docking to the window edge. The app has to add it with `area.move_panel`
-  and `InsertTarget::Split` on the root node.
 - Layouts save and restore with `area.dump` and `area.load`, and every panel type needs
   `register_panel`. `DockEvent::LayoutChanged` fires on changes.
 
-## Still to check
-
-As of 2026-12-22 the app compiles and runs on Windows at 100% scaling. Two screenshots
-were looked at: dark with the pixel font, and light with the clear mono font. Notched
-corners, tabs, icons, split grips and both themes drew as designed. Nothing below has
-been tested by dragging yet.
-
-- [ ] Side-by-side comparison: corners, icons and fonts match `.design/exports` in both themes
-- [x] Theme switching, and font switching from pixel to clear mono
-- [ ] The system font, and digits staying in JetBrains Mono with the pixel font
-- [ ] Dragging a tab: split on each side, add as tab, reorder
-- [ ] The drop preview lines up with where the panel lands
-- [ ] Docking to the left, right and bottom window edges
-- [ ] "Send (n)" keeps its count after a move and after restore
-- [ ] Save, reset, restore and zoom
-- [ ] Resizing down to the minimum panel size
-- [ ] Sharp pixels at display scaling other than 100%
-
-When this is done: record the results here, update "To confirm in GPUI" in
-[`DOCKING.md`](../../.design/DOCKING.md), and decide whether `gpui-kit` is confirmed.
+**Recommendation:** use `gpui-kit`. Nothing left blocks the design. Its code editor has
+not been tested.

@@ -47,8 +47,11 @@ Layouts are local app data, never part of the spec. If a saved layout doesn't ma
 - Closing and reopening panels. The prototype keeps every panel, but the app needs this for request tabs.
 - Collapsing side panels to the edge.
 
-## To confirm in GPUI
+## Confirmed in GPUI
 
-- That the drop preview and tab bar can be restyled this far
-- That dropping on a panel's edge splits it, which the documentation doesn't describe
-- What minimum panel sizes the library enforces
+Tested in [`spikes/gpui-look`](../spikes/gpui-look/README.md), which has the details.
+
+- The tab bar and drop preview can be restyled fully.
+- Dropping on a panel's edge splits it. The library uses the outer 35%, not a quarter.
+- The library's minimum panel size is 100px both ways. The 200x90 above needs our own handling.
+- Docking to window edges, canceling with Esc and scrolling tabs are up to the app.

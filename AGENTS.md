@@ -34,11 +34,12 @@ Key facts:
 
 Read this first when starting on a new machine or in a new session. Keep it current.
 
-- **In progress:** the GPUI look and docking test. The user asked for it, so its code
-  may be edited. [spikes/gpui-look/README.md](spikes/gpui-look/README.md) says what is
-  written, what was learned, how to run it and what is left to check.
-- **Next:** finish that checklist, then make the decisions listed under "Undecided",
-  then start the app shell when the user asks for it.
+- **Done, waiting for a decision:** the GPUI look and docking test. Its checklist is
+  finished and it recommends `gpui-kit`, which the user has not confirmed yet.
+  [spikes/gpui-look/README.md](spikes/gpui-look/README.md) has the results, the
+  remaining problems and how to run it. Its code may be edited.
+- **Next:** confirm `gpui-kit`, then make the decisions listed under "Undecided", then
+  start the app shell when the user asks for it.
 - **Roadmap:** https://github.com/users/Drew-Chase/projects/12 holds the full list of
   work. It is **public**, so keep private details out of it. "Released" is only for
   work that is part of an actual release; finished but unreleased work goes in
