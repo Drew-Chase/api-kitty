@@ -59,16 +59,6 @@ linux-deps:
 design:
     node .design/tools/build.mjs
 
-[doc("Checks the design mockups")]
-[group("design")]
-design-check:
-    node .design/tools/check.mjs
-
-[doc("Exports design screenshots, all of them or the named screen")]
-[group("design")]
-design-export screen="":
-    node .design/tools/export.mjs {{screen}}
-
 [doc("Renders the app icon as PNG, ICO and ICNS into target/package/icons")]
 [group("package")]
 icons:

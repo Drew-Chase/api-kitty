@@ -1,10 +1,9 @@
-// Generates tokens.css, the SVG art and the mockup pages, then checks contrast.
+// Generates the SVG art, then checks contrast.
 // Usage: node .design/tools/build.mjs
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { face, mascot, states, catColors, icons } from "./art.mjs";
-import { screens } from "./screens.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const tokens = JSON.parse(readFileSync(join(root, "tokens.json"), "utf8"));
@@ -13,12 +12,6 @@ const out = (path, text) => {
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, text);
 };
-const kebab = (s) => s.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase());
-
-// Tokens
-const block = (theme) => Object.entries(tokens.color[theme]).map(([k, v]) => `  --${kebab(k)}: ${v};`).join("\n");
-out("mockups/generated/tokens.css",
-  `/* Generated from tokens.json. Do not edit. */\n:root, [data-theme="dark"] {\n  color-scheme: dark;\n${block("dark")}\n}\n[data-theme="light"] {\n  color-scheme: light;\n${block("light")}\n}\n`);
 
 // Art: horizontal runs of one color become one rect
 function rects(rows, paint) {
@@ -55,43 +48,11 @@ const tile = Array.from({ length: 24 }, (_, y) => {
 out("assets/logo/app-icon.svg", svg({ width: 24, height: 24,
   body: `${tile}<g transform="translate(4 3)">${rects(face(), (c) => d[catColors[c]]).body}</g>` }, 16));
 
-const iconSvg = {};
 for (const [name, art] of Object.entries(icons)) {
   const rows = art.split(" ").map((r) => r.padEnd(8, "."));
   if (rows.length !== 8) throw new Error(`Icon ${name} has ${rows.length} rows`);
-  iconSvg[name] = svg(rects(rows, () => "currentColor"), 2, ' aria-hidden="true"');
-  out(`assets/icons/${name}.svg`, iconSvg[name]);
+  out(`assets/icons/${name}.svg`, svg(rects(rows, () => "currentColor"), 2, ' aria-hidden="true"'));
 }
-const live = (rows) => svg(rects(rows, (c) => `var(--${kebab(catColors[c])})`), 1, ' aria-hidden="true"');
-out("mockups/generated/art.js",
-  `// Generated from tools/art.mjs. Do not edit.\nwindow.ART = ${JSON.stringify({
-    icons: iconSvg, logo: live(face()), mascot: Object.fromEntries(states.map((s) => [s, live(mascot(s))])) }, null, 1)};\n`);
-
-// Pages
-const page = (id, title, font) => `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${title} | API Kitten</title>
-<link rel="icon" href="../assets/logo/app-icon.svg">
-<link rel="stylesheet" href="generated/tokens.css">
-<link rel="stylesheet" href="kit.css">
-<script>document.documentElement.dataset.theme = new URLSearchParams(location.search).get("theme") || (() => { try { return localStorage.getItem("kitten.theme"); } catch { return null; } })() || "dark";
-document.documentElement.dataset.font = new URLSearchParams(location.search).get("font") || ${JSON.stringify(font ?? null)} || (() => { try { return localStorage.getItem("kitten.font"); } catch { return null; } })() || "pixel";</script>
-</head>
-<body data-screen="${id}">
-<script src="generated/art.js"></script>
-<script>window.SCREENS = ${JSON.stringify(screens)};</script>
-<script src="kit.js"></script>
-<script src="dock.js"></script>
-<script src="panels.js"></script>
-<script src="screens.js"></script>
-</body>
-</html>
-`;
-for (const s of screens) out(`mockups/${s.file}.html`, page(s.id, s.title, s.font));
-out("mockups/index.html", page("index", "Design index"));
 
 // Contrast
 const lum = (hex) => {

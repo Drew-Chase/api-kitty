@@ -1,6 +1,6 @@
 # API Kitten design
 
-Open [mockups/index.html](mockups/index.html) in a browser. It needs no server. The main workspace has working docking: drag any panel tab.
+The screens are PNGs in [exports](exports), in a dark and a light version.
 
 | Read | For |
 |---|---|
@@ -10,7 +10,7 @@ Open [mockups/index.html](mockups/index.html) in a browser. It needs no server. 
 
 ## Screens
 
-Each has a dark and a light PNG in `exports/`.
+File names in `exports/dark` and `exports/light` start with these numbers.
 
 | # | Screen | What to look at |
 |---|---|---|
@@ -56,12 +56,9 @@ Each has a dark and a light PNG in `exports/`.
 Node 22 or later, no packages to install.
 
 ```
-node .design/tools/build.mjs    # tokens.json and art.mjs -> CSS, SVGs, pages; checks contrast
-node .design/tools/check.mjs    # script errors, clipping, stray colors, docking
-node .design/tools/export.mjs   # PNGs of every screen
-node .design/tools/serve.mjs    # optional preview at http://localhost:4173
+node .design/tools/build.mjs    # tokens.json and art.mjs -> SVGs; checks contrast
 ```
 
-Edit `tokens.json`, `tools/art.mjs`, `tools/screens.mjs` and the files directly in `mockups/` that end in `.css` or `.js`. The rest of `mockups/`, the SVGs and `exports/` are generated.
+Edit `tokens.json` and `tools/art.mjs`. The SVGs are generated. The PNGs in `exports/` are final and have no source to regenerate them from.
 
 Fonts are under the SIL Open Font License. The license files are in `assets/fonts/`.

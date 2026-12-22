@@ -46,8 +46,8 @@ Read this first when starting on a new machine or in a new session. Keep it curr
   pink palette; Pixelify Sans as the default interface font, with clearer fonts offered
   in the appearance settings for accessibility; `gpui-kit` as the component library.
 
-New machine setup: Rust (1.100.1 is known to work) with the MSVC C++ build tools and a Windows SDK,
-Node (24 is known to work), and Microsoft Edge (used by the design check and export scripts).
+New machine setup: Rust (1.100.1 is known to work) with the MSVC C++ build tools and a Windows SDK, and
+Node (24 is known to work).
 
 ## Writing Code: Only When Explicitly Asked
 
@@ -128,9 +128,8 @@ When reasoning about a change or answering a question about impact, work through
 - Use the recipes in the `justfile` to build, test, package and publish. Keep it up to
   date when commands change. `just` on its own lists them.
 - Never write code comments, doc comments included. Write code that reads clearly without them.
-- Regenerate design assets with `node .design/tools/build.mjs`, and screenshots with
-  `node .design/tools/export.mjs`. Run `node .design/tools/check.mjs` after changing
-  the mockups. Do not hand-edit generated files.
+- Regenerate design assets with `node .design/tools/build.mjs`. Do not hand-edit
+  generated files. The screens in `.design/exports` are PNGs only.
 - Tests must not touch real user directories or real app data
 - Never commit secrets, tokens, or credentials
 - Never use Python for any tooling or scripts
