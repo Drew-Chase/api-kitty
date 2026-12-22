@@ -2,7 +2,7 @@ use std::rc::Rc;
 
 use gpui_kit::{
     AnyElement, App, ClickEvent, ElementId, InteractiveElement, IntoElement, ParentElement, RenderOnce, SharedString,
-    Styled, Window, div, px,
+    StatefulInteractiveElement, Styled, Window, div, px,
 };
 
 use crate::{
@@ -14,6 +14,7 @@ use crate::{
     text::{code, label, note},
     theme::ThemeContext,
     toggle::Checkbox,
+    tooltip::tooltip,
 };
 
 fn columns() -> [Column; 5] {
@@ -147,8 +148,18 @@ impl RenderOnce for KeyValueRow {
             .child(value.cell().child(div().flex_1().min_w_0().child(self.value)))
             .children(
                 self.note
-                    .map(|text| description.padded_cell(note(text).truncate().color(colors.muted))),
+                    .map(|text| description.padded_cell(description_note(text, cx))),
             )
             .child(remove.cell().pl(px(8.)).children(remove_button))
+    }
+}
+
+fn description_note(text: SharedString, cx: &App) -> impl IntoElement + use<> {
+    let content = note(text.clone()).truncate().color(cx.colors().muted);
+    let cell = div().id("note").w_full().min_w_0().child(content);
+    if text.is_empty() {
+        cell
+    } else {
+        cell.tooltip(tooltip(text))
     }
 }

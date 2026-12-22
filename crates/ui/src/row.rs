@@ -190,6 +190,11 @@ impl BranchRow {
         self
     }
 
+    pub fn tab_stop(mut self, is_tab_stop: bool) -> Self {
+        self.row = self.row.tab_stop(is_tab_stop);
+        self
+    }
+
     pub fn on_toggle(mut self, handler: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.row = self.row.on_click(handler);
         self

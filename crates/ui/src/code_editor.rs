@@ -163,15 +163,16 @@ impl LineMarks {
     }
 
     pub fn set(&self, problem_lines: &[usize], current_line: Option<usize>, cx: &mut App) {
-        let problems = problem_lines.iter().map(|line| (*line, Mark::Problem));
-        let current = current_line.map(|line| (line, Mark::Current));
-        *self.marked.lines.borrow_mut() = current
-            .into_iter()
-            .chain(problems)
-            .filter(|(line, _)| *line > 0)
-            .collect();
+        *self.marked.lines.borrow_mut() = marks(problem_lines, current_line);
         self.collection.set_provider(self.marked.clone(), cx);
     }
+}
+
+fn marks(problem_lines: &[usize], current_line: Option<usize>) -> Vec<(usize, Mark)> {
+    let problems = problem_lines.iter().map(|line| (*line, Mark::Problem));
+    let current = current_line.filter(|line| !problem_lines.contains(line));
+    let current = current.map(|line| (line, Mark::Current));
+    problems.chain(current).filter(|(line, _)| *line > 0).collect()
 }
 
 #[cfg(test)]

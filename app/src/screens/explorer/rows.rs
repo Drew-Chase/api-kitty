@@ -59,6 +59,7 @@ impl ExplorerPanel {
             } => {
                 let row = BranchRow::new(("section", position), section.title().to_owned(), *open)
                     .count(*count)
+                    .tab_stop(false)
                     .on_toggle(click);
                 div()
                     .w_full()
