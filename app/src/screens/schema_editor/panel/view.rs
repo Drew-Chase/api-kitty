@@ -13,6 +13,8 @@ use crate::screens::schema_editor::model::kind::{Shape, kind_of};
 use crate::screens::schema_editor::model::label::type_label;
 use crate::screens::schema_editor::usage_list::usage_section;
 
+const DETAILS_HEIGHT: f32 = 240.;
+
 impl Render for SchemaPanel {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let has_list = !self.rows.is_empty();
@@ -51,7 +53,7 @@ impl SchemaPanel {
         let below = scroll::vertical("schema-details")
             .w_full()
             .flex_1()
-            .min_h_0()
+            .min_h(px(DETAILS_HEIGHT))
             .children(self.form.as_ref().map(|form| form.view.clone()))
             .child(usage_section(found, self.shown_usages, !self.can_edit(), cx));
         div()
