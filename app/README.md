@@ -19,8 +19,7 @@ files, call the keychain, parse specs or send requests themselves.
 
 ## Screens
 
-Each folder already has placeholder views with the constructor the shell calls. Keep the names and constructors, and
-work only inside your own folder. Add files beside `mod.rs` as needed. The PNGs are in `.design/exports/dark` and
+Each folder holds the views of one screen, and some have a README with the reasons behind them. The PNGs are in `.design/exports/dark` and
 `.design/exports/light`.
 
 | Folder | Views | PNG |
@@ -50,12 +49,8 @@ Constructors take `(state: AppState, window, cx)`, with three exceptions:
 Every panel implements gpui-base's `Panel` and `PanelFace`, as described in `crates/ui/README.md`, and is registered in
 `src/screens.rs`. Keep each `panel_name`, because saved layouts store it.
 
-The shell shown now is a placeholder: it draws the welcome placeholder and nothing else. The real shell must:
-
-- show `Notice`, `ConfirmClose`, `ConfirmQuit` and `SaveConflict` from the workspace. Until it does, nobody sees them.
-- handle the window's close button with `on_window_should_close`: call `workspace.request_quit` and return `false`.
-  **Until it does, closing the window loses unsaved edits.**
-- handle the actions listed under Commands that belong to the shell
+The shell shows the workspace's notices and questions, and asks before closing with unsaved edits. Its reasons are in
+`src/screens/shell/README.md`.
 
 ## Reading state and sending commands
 

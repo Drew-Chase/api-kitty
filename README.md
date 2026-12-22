@@ -4,9 +4,7 @@ API Kitten is a desktop app for creating and testing API endpoints. It is in the
 
 API Kitten is in development. It has no release yet.
 
-![API Kitten workspace, shown as a design mockup](.design/exports/dark/02-workspace.png)
-
-The image above is a design mockup, not a screenshot of a running build.
+![API Kitten showing a request, its response and the request history](docs/screenshot.png)
 
 ## What makes it different
 
@@ -20,7 +18,7 @@ The image above is a design mockup, not a screenshot of a running build.
 
 API Kitten targets Windows, macOS and Linux, on x86-64 and ARM64.
 
-Release packages are planned, and none has been built yet:
+Release packages are planned, and none has been published yet:
 
 | Platform | Packages |
 | --- | --- |
