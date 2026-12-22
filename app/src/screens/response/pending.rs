@@ -5,7 +5,7 @@ use kitten_ui::prelude::*;
 
 use super::ResponsePanel;
 use super::wording::{self, Remedy};
-use crate::commands::OpenSettings;
+use crate::commands::{OpenSettings, SendRequest, shortcut_text};
 use crate::response::SendFailure;
 use crate::state::View;
 
@@ -23,7 +23,7 @@ impl ResponsePanel {
         }
         EmptyState::new(Mascot::Idle, "Ready when you are")
             .message("Send the request to see the response here.")
-            .detail(note(send_shortcut()).color(cx.colors().muted))
+            .detail(note(shortcut_text(&SendRequest).unwrap_or_default()).color(cx.colors().muted))
     }
 
     pub(super) fn render_sending(&self, started_at: Instant, cx: &mut Context<Self>) -> impl IntoElement {
@@ -74,13 +74,5 @@ impl ResponsePanel {
     fn change_server(&mut self, cx: &mut Context<Self>) {
         let workspace = self.state.workspace.clone();
         workspace.update(cx, |workspace, cx| workspace.show_view(View::Servers, cx));
-    }
-}
-
-fn send_shortcut() -> &'static str {
-    if cfg!(target_os = "macos") {
-        "Cmd+Enter"
-    } else {
-        "Ctrl+Enter"
     }
 }

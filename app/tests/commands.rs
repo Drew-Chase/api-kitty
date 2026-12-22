@@ -34,3 +34,14 @@ fn commands_reach_the_workspace_and_the_active_document(cx: &mut TestAppContext)
     let session = document.read_with(cx, |document, _| document.active_session().cloned().unwrap());
     assert!(session.read_with(cx, |session, _| session.is_sending()));
 }
+
+#[test]
+fn shortcuts_are_written_the_way_the_system_does() {
+    let (send, cancel) = if cfg!(target_os = "macos") {
+        ("\u{2318}\u{23ce}", "\u{21e7}\u{238b}")
+    } else {
+        ("Ctrl+Enter", "Shift+Esc")
+    };
+    assert_eq!(super::shortcut_text(&SendRequest).as_deref(), Some(send));
+    assert_eq!(super::shortcut_text(&super::CancelRequest).as_deref(), Some(cancel));
+}

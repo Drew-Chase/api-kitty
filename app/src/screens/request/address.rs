@@ -7,7 +7,7 @@ use kitten_ui::{method::method_color, pixel::PixelStyled, prelude::*};
 
 use super::RequestPanel;
 use super::summary::MissingPathValues;
-use crate::commands::{CancelRequest, SendRequest};
+use crate::commands::{CancelRequest, SendRequest, shortcut_text};
 use crate::request::RequestDraft;
 use crate::state::OperationKey;
 
@@ -73,7 +73,7 @@ impl RequestPanel {
         if self.session.read(cx).is_sending() {
             return Button::new("cancel", "Cancel")
                 .icon(Icon::Close)
-                .tooltip("Shift+Esc")
+                .tooltip(shortcut_text(&CancelRequest).unwrap_or_default())
                 .on_click(
                     cx.listener(|panel, _: &ClickEvent, window, cx| panel.on_cancel(&CancelRequest, window, cx)),
                 );
@@ -81,11 +81,7 @@ impl RequestPanel {
         Button::new("send", "Send")
             .primary()
             .icon(Icon::Send)
-            .tooltip(if cfg!(target_os = "macos") {
-                "Cmd+Enter"
-            } else {
-                "Ctrl+Enter"
-            })
+            .tooltip(shortcut_text(&SendRequest).unwrap_or_default())
             .disabled(self.operation(cx).is_none())
             .on_click(cx.listener(|panel, _: &ClickEvent, window, cx| panel.on_send(&SendRequest, window, cx)))
     }

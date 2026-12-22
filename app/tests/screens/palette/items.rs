@@ -1,20 +1,13 @@
 use super::*;
 
 #[test]
-fn shortcuts_are_written_with_capitals_and_plus_signs() {
-    assert_eq!(shortcut_text("ctrl-shift-n"), "Ctrl+Shift+N");
-    assert_eq!(shortcut_text("shift-escape"), "Shift+Escape");
-    assert_eq!(shortcut_text("ctrl-,"), "Ctrl+,");
-}
-
-#[test]
 fn every_command_becomes_an_item_that_points_back_to_it() {
     let commands = crate::commands::all();
     let items = command_items(&commands);
     assert_eq!(items.len(), commands.len());
     assert!(items.iter().all(|item| item.group == Group::Commands));
     assert_eq!(items[0].target, Target::Command(0));
-    assert_eq!(items[0].detail, "Ctrl+O");
+    assert_eq!(Some(&items[0].detail), commands[0].shortcut_text().as_ref());
 }
 
 #[test]

@@ -1,4 +1,4 @@
-use gpui_kit::{Context, IntoElement, Keystroke, ParentElement, Styled, component::kbd::Kbd, div, px};
+use gpui_kit::{Context, IntoElement, ParentElement, Styled, div, px};
 use kitten_ui::prelude::*;
 
 use super::SettingsDialog;
@@ -8,13 +8,9 @@ const ROW_HEIGHT: f32 = 34.;
 
 impl SettingsDialog {
     pub(super) fn shortcuts_page(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let os = cx.platform_info().os;
         let rows = commands::all().into_iter().map(|command| {
-            let keys = command
-                .keystroke()
-                .and_then(|keys| Keystroke::parse_with_os(&keys, os).ok());
-            let keys = match keys {
-                Some(keys) => code(Kbd::format(&keys)),
+            let keys = match command.shortcut_text() {
+                Some(keys) => code(keys),
                 None => code("No shortcut").color(cx.colors().muted),
             };
             div()

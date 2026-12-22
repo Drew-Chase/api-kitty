@@ -1,4 +1,4 @@
-use gpui_kit::{Action, App, Context, KeyBinding, actions};
+use gpui_kit::{Action, App, Context, KeyBinding, Keystroke, OperatingSystem, actions, component::kbd::Kbd};
 use kitten_spec::Format;
 
 use crate::state::{AppState, OpenDocument, OperationKey, Workspace};
@@ -37,6 +37,14 @@ pub struct Command {
     pub action: Box<dyn Action>,
 }
 
+const SYSTEM: OperatingSystem = if cfg!(target_os = "macos") {
+    OperatingSystem::Mac
+} else if cfg!(target_os = "windows") {
+    OperatingSystem::Windows
+} else {
+    OperatingSystem::Linux
+};
+
 impl Command {
     fn new(title: &'static str, shortcut: impl Into<Option<&'static str>>, action: impl Action) -> Self {
         Self {
@@ -49,6 +57,18 @@ impl Command {
     pub fn keystroke(&self) -> Option<String> {
         self.shortcut.map(keystroke)
     }
+
+    pub fn shortcut_text(&self) -> Option<String> {
+        let keys = Keystroke::parse_with_os(&self.keystroke()?, SYSTEM).ok()?;
+        Some(Kbd::format(&keys))
+    }
+}
+
+pub fn shortcut_text(action: &dyn Action) -> Option<String> {
+    let mut commands = all().into_iter();
+    commands
+        .find(|command| command.action.partial_eq(action))?
+        .shortcut_text()
 }
 
 pub fn all() -> Vec<Command> {

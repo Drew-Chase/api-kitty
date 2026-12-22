@@ -84,7 +84,7 @@ pub fn command_items(commands: &[Command]) -> Vec<Item> {
         .iter()
         .enumerate()
         .map(|(index, command)| {
-            let detail = command.keystroke().map(|keys| shortcut_text(&keys)).unwrap_or_default();
+            let detail = command.shortcut_text().unwrap_or_default();
             Item {
                 group: Group::Commands,
                 target: Target::Command(index),
@@ -103,18 +103,6 @@ pub fn uses_text(count: usize) -> String {
         0 => "Not used".to_owned(),
         1 => "1 use".to_owned(),
         count => format!("{count} uses"),
-    }
-}
-
-pub fn shortcut_text(keys: &str) -> String {
-    keys.split('-').map(capitalize).collect::<Vec<_>>().join("+")
-}
-
-fn capitalize(word: &str) -> String {
-    let mut characters = word.chars();
-    match characters.next() {
-        Some(first) => first.to_uppercase().chain(characters).collect(),
-        None => String::new(),
     }
 }
 
