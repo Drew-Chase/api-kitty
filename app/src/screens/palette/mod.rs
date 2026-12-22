@@ -5,8 +5,8 @@ mod uses;
 
 use gpui_kit::component::input::{Enter, Escape, InputEvent, InputState, MoveDown, MoveUp};
 use gpui_kit::{
-    App, Context, Entity, EventEmitter, Focusable, InteractiveElement, IntoElement, ParentElement, Render, Styled,
-    Subscription, Window, div, px,
+    App, Context, Entity, EventEmitter, Focusable, InteractiveElement, IntoElement, ParentElement, Render,
+    ScrollHandle, StatefulInteractiveElement, Styled, Subscription, Window, div, px,
 };
 use kitten_ui::layout::{column, line};
 use kitten_ui::prelude::*;
@@ -15,9 +15,10 @@ use kitten_ui::text_field::text_state;
 use crate::commands::{self, Command};
 use crate::state::{AppState, OperationKey, View};
 use items::{Item, Target};
-use search::{Section, search};
+use search::{Section, child_index, search};
 
 const WIDTH: f32 = 640.;
+const RESULTS_HEIGHT: f32 = 300.;
 const SEARCH_PLACEHOLDER: &str = "Search endpoints, schemas and commands";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -32,6 +33,7 @@ pub struct Palette {
     items: Vec<Item>,
     sections: Vec<Section>,
     selected: usize,
+    scroll: ScrollHandle,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -56,6 +58,7 @@ impl Palette {
             items,
             sections: Vec::new(),
             selected: 0,
+            scroll: ScrollHandle::new(),
             _subscriptions: vec![subscription],
         };
         palette.refresh(cx);
@@ -66,6 +69,7 @@ impl Palette {
         let query = self.input.read(cx).value().to_string();
         self.sections = search(&query, &self.items);
         self.selected = 0;
+        self.scroll.scroll_to_item(0);
         cx.notify();
     }
 
@@ -80,6 +84,7 @@ impl Palette {
         let count = self.shown().len();
         if count > 0 {
             self.selected = self.selected.saturating_add_signed(step).min(count - 1);
+            self.scroll.scroll_to_item(child_index(&self.sections, self.selected));
         }
         cx.notify();
     }
@@ -183,7 +188,11 @@ impl Palette {
                 .into_any_element();
         }
         let mut position = 0;
-        let mut body = column();
+        let mut body = column()
+            .id("palette-results")
+            .max_h(px(RESULTS_HEIGHT))
+            .overflow_y_scroll()
+            .track_scroll(&self.scroll);
         for section in &self.sections {
             body = body.child(
                 div()

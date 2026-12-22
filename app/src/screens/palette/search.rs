@@ -37,6 +37,22 @@ fn section(group: Group, query: &str, items: &[Item]) -> Option<Section> {
     (!hits.is_empty()).then_some(Section { group, hits })
 }
 
+pub fn child_index(sections: &[Section], position: usize) -> usize {
+    let mut child = 0;
+    let mut seen = 0;
+    for section in sections {
+        child += 1;
+        for _ in &section.hits {
+            if seen == position {
+                return child;
+            }
+            seen += 1;
+            child += 1;
+        }
+    }
+    child
+}
+
 fn limit(group: Group) -> usize {
     match group {
         Group::Endpoints => 30,

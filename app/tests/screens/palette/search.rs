@@ -71,3 +71,20 @@ fn unrelated_text_does_not_match() {
     let items = vec![item(Group::Schemas, "Visit")];
     assert!(search("uses", &items).is_empty());
 }
+
+#[test]
+fn a_result_maps_to_its_row_after_the_group_headings() {
+    let sections = vec![
+        Section {
+            group: Group::Endpoints,
+            hits: vec![0, 1],
+        },
+        Section {
+            group: Group::Schemas,
+            hits: vec![2],
+        },
+    ];
+    assert_eq!(child_index(&sections, 0), 1);
+    assert_eq!(child_index(&sections, 1), 2);
+    assert_eq!(child_index(&sections, 2), 4);
+}
