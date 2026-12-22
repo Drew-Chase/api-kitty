@@ -15,31 +15,29 @@ format. See [.design/README.md](.design/README.md) for the design.
 
 Key facts:
 
-- **Language:** Rust. Edition and workspace layout: not decided yet.
+- **Language:** Rust, edition 2024. One workspace: `app`, `crates/*` and `tools/*`.
+  [ARCHITECTURE.md](ARCHITECTURE.md) has the crates, their interfaces and the coding rules.
 - **Key dependencies:** GPUI for the UI. `gpui-kit` (dock, code editor, theming) is
   the component library. Its code editor has not been tested yet.
-- **Target platform(s):** Windows is the development machine. Others: not decided yet.
+- **Target platform(s):** Windows, macOS and Linux, each on x86-64 and ARM64.
 - **Data / formats / protocols:** reads and writes OpenAPI v3 JSON and YAML only.
   Anything OpenAPI has no field for (secret values, request history, panel layout)
   lives in local app data and is **never** written to the spec.
 - **Design:** `.design/tokens.json` is the source of truth for colors. Pixel-art
   chrome, clean monospace for code and data, dark and light themes, dockable panels.
-- **Status:** the designs are finished. There is no application code yet, only a
-  throwaway test in `spikes/gpui-look`. See "Current Work" below.
-- **Undecided:** OpenAPI 3.0 only or 3.1 as well; whether saving preserves YAML
-  comments and key order; HTTP client; where secrets are stored; platforms beyond
-  Windows; CI and packaging. Confirm before assuming.
+- **Status:** the app is being built. See "Current Work" below.
+- **Decided on 2026-12-22:** OpenAPI 3.0 and 3.1; saving keeps YAML comments and key
+  order; secrets go in the system keychain; `reqwest` sends requests; no code comments.
 
 ## Current Work
 
 Read this first when starting on a new machine or in a new session. Keep it current.
 
-- **Done:** the GPUI look and docking test. Its checklist is
-  finished, and `gpui-kit` is confirmed as a result.
-  [spikes/gpui-look/README.md](spikes/gpui-look/README.md) has the results, the
-  remaining problems and how to run it. Its code may be edited.
-- **Next:** make the decisions listed under "Undecided", then start the app shell when
-  the user asks for it.
+- **In progress:** building the whole app, which the user asked for on 2026-12-22, so
+  application code may be written. The `crates` come first, then the screens in `app`.
+- **Done:** the GPUI look and docking test in
+  [spikes/gpui-look/README.md](spikes/gpui-look/README.md), which lists what the app has
+  to handle itself.
 - **Roadmap:** https://github.com/users/Drew-Chase/projects/12 holds the full list of
   work. It is **public**, so keep private details out of it. "Released" is only for
   work that is part of an actual release; finished but unreleased work goes in
@@ -65,7 +63,6 @@ protocol, conventions, and tooling rules below.
 Without an explicit request you **may** still write:
 
 - **Documentation** (Markdown, guides, design notes, READMEs)
-- **Code comments**
 - **Logs / log messages**
 - **Tests**
 - **Commit messages**
@@ -128,12 +125,9 @@ When reasoning about a change or answering a question about impact, work through
 
 ## Tooling Rules
 
-- The app has no Cargo project yet; the only crate is `spikes/gpui-look`, so run Cargo
-  from that folder. Build and lint with Cargo:
-  - `cargo build`
-  - `cargo clippy --all-targets`
-  - `cargo test`
-  - `cargo run`
+- Use the recipes in the `justfile` to build, test, package and publish. Keep it up to
+  date when commands change. `just` on its own lists them.
+- Never write code comments, doc comments included. Write code that reads clearly without them.
 - Regenerate design assets with `node .design/tools/build.mjs`, and screenshots with
   `node .design/tools/export.mjs`. Run `node .design/tools/check.mjs` after changing
   the mockups. Do not hand-edit generated files.

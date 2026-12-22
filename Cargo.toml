@@ -1,0 +1,50 @@
+[workspace]
+resolver = "3"
+members = ["app", "crates/*", "tools/*"]
+exclude = ["spikes"]
+
+[workspace.package]
+edition = "2024"
+repository = "https://github.com/drew-chase/api-kitty"
+publish = false
+
+[workspace.dependencies]
+kitten_spec = { path = "crates/spec" }
+kitten_contract = { path = "crates/contract" }
+kitten_http = { path = "crates/http" }
+kitten_storage = { path = "crates/storage" }
+kitten_ui = { path = "crates/ui" }
+
+anyhow = "1"
+async-channel = "2"
+base64 = "0.23"
+bytes = "1"
+clap = { version = "4", features = ["derive"] }
+directories = "6"
+futures = "0.3"
+gpui-kit = "1.1"
+indexmap = { version = "2", features = ["serde"] }
+jiff = { version = "1", features = ["serde"] }
+keyring = "4"
+regex = "1"
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "stream", "gzip", "brotli", "deflate", "http2", "multipart"] }
+rfd = "0.18"
+saphyr-parser = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+tempfile = "3"
+thiserror = "2"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync"] }
+tokio-util = "0.7"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+url = "2"
+uuid = { version = "1", features = ["v4", "serde"] }
+wiremock = "0.6"
+
+[profile.release]
+lto = "thin"
+strip = true
+
+[profile.dev.package."*"]
+opt-level = 2

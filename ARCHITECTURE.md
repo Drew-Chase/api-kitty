@@ -1,0 +1,194 @@
+# Architecture
+
+One Cargo workspace. Libraries never depend on the app, and only `ui` and `app` know about GPUI.
+
+| Path | Package | Owns |
+|---|---|---|
+| `app` | `api-kitten` | The desktop app: windows, screens, dock layout, wiring |
+| `crates/spec` | `kitten_spec` | Opening, editing, validating and saving OpenAPI documents |
+| `crates/contract` | `kitten_contract` | JSON Schema: checking responses against the spec, making examples |
+| `crates/http` | `kitten_http` | Sending requests: cancel, timeouts, limits, timing |
+| `crates/storage` | `kitten_storage` | Local app data: settings, recent files, history, layouts, secrets |
+| `crates/ui` | `kitten_ui` | Theme, fonts, pixel drawing, icons, mascot, controls |
+| `tools/packager` | `packager` | Icons and staging for installers and packages |
+
+The binary is `api-kitten`, because kitty already installs a command called `kitten`.
+
+## Rules
+
+- No code comments, doc comments included. Names, types and small functions carry the meaning. Reasons that code can't show go in a crate's `README.md`.
+- No `unwrap` or `expect` outside tests, except on data embedded in the binary.
+- Specs and HTTP responses are untrusted: no panics, no unbounded recursion, bounded memory.
+- Libraries return typed errors made with `thiserror`. Messages say what happened and what to try next.
+- Tests live in `tests/`, mirroring `src/`: `src/a/b.rs` pairs with `tests/a/b.rs`, wired in by `#[cfg(test)] #[path = "..."] mod tests;` at the foot of the source file.
+- Tests never touch real user directories, the real keychain or the network. Use temporary folders, an in-memory secret store and local mock servers.
+- No Python.
+
+## Decisions
+
+- OpenAPI 3.0 and 3.1 are both supported.
+- The text is the document. Edits change only the lines they touch, so comments, key order, indentation and line endings survive. The form and source views both work through the same `Document`.
+- Secrets are stored in the operating system's keychain. Without one they last for the session. They are never written to a spec, to history or to logs.
+- `reqwest` with rustls sends requests, on a Tokio runtime that `kitten_http` owns.
+- Windows, macOS and Linux, on x86-64 and ARM64.
+
+## Public interfaces
+
+Crates may add to these. Changing one means changing every user of it.
+
+### kitten_spec
+
+```rust
+pub enum Format { Yaml, Json }
+pub enum OpenApiVersion { V3_0, V3_1 }
+
+pub struct Pointer(..);
+impl Pointer {
+    pub fn root() -> Self;
+    pub fn parse(text: &str) -> Result<Self, SpecError>;
+    pub fn child(&self, key: impl ToString) -> Self;
+    pub fn parent(&self) -> Option<Self>;
+    pub fn segments(&self) -> &[String];
+}
+
+pub struct Document { .. }
+impl Document {
+    pub fn parse(text: impl Into<String>, format: Format) -> Result<Self, SpecError>;
+    pub fn open(path: &Path) -> Result<Self, SpecError>;
+    pub fn new_spec(title: &str, format: Format) -> Self;
+    pub fn save(&mut self) -> Result<(), SpecError>;
+    pub fn save_as(&mut self, path: &Path) -> Result<(), SpecError>;
+    pub fn path(&self) -> Option<&Path>;
+    pub fn format(&self) -> Format;
+    pub fn version(&self) -> Option<OpenApiVersion>;
+    pub fn text(&self) -> &str;
+    pub fn value(&self) -> &serde_json::Value;
+    pub fn syntax_error(&self) -> Option<&Problem>;
+    pub fn set_text(&mut self, text: impl Into<String>);
+    pub fn is_dirty(&self) -> bool;
+    pub fn changed_on_disk(&self) -> Result<bool, SpecError>;
+    pub fn reload(&mut self) -> Result<(), SpecError>;
+    pub fn undo(&mut self) -> bool;
+    pub fn redo(&mut self) -> bool;
+
+    pub fn get(&self, at: &Pointer) -> Option<&serde_json::Value>;
+    pub fn resolve(&self, at: &Pointer) -> Option<(Pointer, &serde_json::Value)>;
+    pub fn set(&mut self, at: &Pointer, value: serde_json::Value) -> Result<(), SpecError>;
+    pub fn remove(&mut self, at: &Pointer) -> Result<(), SpecError>;
+    pub fn rename(&mut self, at: &Pointer, new_key: &str) -> Result<(), SpecError>;
+    pub fn line_of(&self, at: &Pointer) -> Option<usize>;
+    pub fn pointer_at_line(&self, line: usize) -> Option<Pointer>;
+
+    pub fn operations(&self) -> Vec<Operation>;
+    pub fn operation(&self, at: &Pointer) -> Option<Operation>;
+    pub fn tags(&self) -> Vec<String>;
+    pub fn servers(&self) -> Vec<Server>;
+    pub fn schemas(&self) -> Vec<NamedSchema>;
+    pub fn security_schemes(&self) -> Vec<SecurityScheme>;
+    pub fn usages_of(&self, at: &Pointer) -> Vec<Pointer>;
+    pub fn problems(&self) -> Vec<Problem>;
+    pub fn rename_schema(&mut self, from: &str, to: &str) -> Result<(), SpecError>;
+    pub fn add_operation(&mut self, path: &str, method: Method) -> Result<Pointer, SpecError>;
+    pub fn move_operation(&mut self, at: &Pointer, path: &str, method: Method) -> Result<Pointer, SpecError>;
+    pub fn apply_fix(&mut self, fix: &Fix) -> Result<(), SpecError>;
+}
+
+pub enum Method { Get, Post, Put, Patch, Delete, Head, Options, Trace }
+pub struct Operation { pub pointer: Pointer, pub method: Method, pub path: String, pub operation_id: Option<String>, pub summary: Option<String>, pub description: Option<String>, pub tags: Vec<String>, pub deprecated: bool, pub parameters: Vec<Parameter>, pub request_body: Option<RequestBody>, pub responses: Vec<Response>, pub security: Vec<Vec<SecurityRequirement>> }
+pub enum ParameterLocation { Path, Query, Header, Cookie }
+pub struct Parameter { pub pointer: Pointer, pub name: String, pub location: ParameterLocation, pub required: bool, pub description: Option<String>, pub schema: serde_json::Value, pub example: Option<serde_json::Value> }
+pub struct RequestBody { pub pointer: Pointer, pub required: bool, pub content: Vec<MediaType> }
+pub struct MediaType { pub pointer: Pointer, pub name: String, pub schema: Option<serde_json::Value>, pub examples: Vec<(String, serde_json::Value)> }
+pub struct Response { pub pointer: Pointer, pub status: String, pub description: String, pub content: Vec<MediaType> }
+pub struct Server { pub pointer: Pointer, pub url: String, pub description: Option<String>, pub variables: Vec<ServerVariable> }
+pub struct ServerVariable { pub name: String, pub default: String, pub allowed: Vec<String> }
+pub struct NamedSchema { pub pointer: Pointer, pub name: String, pub schema: serde_json::Value }
+pub struct SecurityRequirement { pub scheme: String, pub scopes: Vec<String> }
+pub struct SecurityScheme { pub pointer: Pointer, pub name: String, pub kind: SecurityKind, pub description: Option<String> }
+pub enum SecurityKind { ApiKey { location: ParameterLocation, name: String }, Basic, Bearer { format: Option<String> }, OAuth2, OpenIdConnect { url: String }, Other(String) }
+pub enum Severity { Error, Warning }
+pub struct Problem { pub severity: Severity, pub message: String, pub pointer: Pointer, pub line: usize, pub fix: Option<Fix> }
+pub struct Fix { pub label: String, .. }
+```
+
+Lines count from 1. A document with a syntax error keeps its last good `value`, and edits other than `set_text`, `undo` and `redo` return `SpecError::Syntax` until it is fixed.
+
+### kitten_contract
+
+Works on plain JSON, so it doesn't depend on `kitten_spec`. `root` is the whole document, used to follow `$ref`.
+
+```rust
+pub enum Dialect { OpenApi3_0, OpenApi3_1 }
+pub struct Violation { pub instance_path: String, pub message: String }
+pub fn validate(root: &Value, schema: &Value, instance: &Value, dialect: Dialect) -> Vec<Violation>;
+pub fn example(root: &Value, schema: &Value, dialect: Dialect) -> Value;
+pub fn type_label(root: &Value, schema: &Value) -> String;
+pub struct ReceivedResponse<'a> { pub status: u16, pub headers: &'a [(String, String)], pub body: &'a [u8] }
+pub enum CheckOutcome { Passed, Failed, Skipped }
+pub struct Check { pub title: String, pub outcome: CheckOutcome, pub details: Vec<String> }
+pub struct ResponseReport { pub described: bool, pub checks: Vec<Check> }
+pub fn check_response(root: &Value, operation: &Value, received: &ReceivedResponse, dialect: Dialect) -> ResponseReport;
+```
+
+### kitten_http
+
+```rust
+pub struct HttpRequest { pub method: String, pub url: String, pub query: Vec<(String, String)>, pub headers: Vec<(String, String)>, pub body: RequestBody, pub auth: Vec<Auth>, pub options: RequestOptions }
+pub enum RequestBody { Empty, Text { content_type: String, text: String }, Form(Vec<(String, String)>), Multipart(Vec<Part>), File { content_type: String, path: PathBuf } }
+pub struct Part { pub name: String, pub value: PartValue }
+pub enum PartValue { Text(String), File(PathBuf) }
+pub enum Auth { Basic { username: Secret, password: Secret }, Bearer(Secret), Header { name: String, value: Secret }, Query { name: String, value: Secret }, Cookie { name: String, value: Secret } }
+pub struct Secret(..);
+pub struct RequestOptions { pub timeout: Duration, pub follow_redirects: bool, pub verify_tls: bool, pub max_body_bytes: u64 }
+pub struct HttpResponse { pub status: u16, pub reason: String, pub headers: Vec<(String, String)>, pub body: Bytes, pub truncated: bool, pub elapsed: Duration, pub final_url: String }
+pub struct HttpClient { .. }
+impl HttpClient { pub fn new() -> Result<Self, HttpError>; pub fn send(&self, request: HttpRequest) -> PendingRequest; }
+pub struct PendingRequest { .. }
+impl PendingRequest { pub fn cancel_handle(&self) -> CancelHandle; }
+impl Future for PendingRequest { type Output = Result<HttpResponse, HttpError>; }
+pub struct CancelHandle { .. }
+impl CancelHandle { pub fn cancel(&self); }
+pub enum HttpError { InvalidUrl(..), Cancelled, TimedOut(..), NoConnection(..), Tls(..), Other(..) }
+pub fn fill_path(template: &str, values: &[(String, String)]) -> Result<String, HttpError>;
+pub fn to_curl(request: &HttpRequest) -> String;
+```
+
+`PendingRequest` can be awaited from any executor. `Secret` prints as `[hidden]`, and `to_curl` leaves placeholders in place of secrets.
+
+### kitten_storage
+
+```rust
+pub struct Storage { .. }
+impl Storage {
+    pub fn open() -> Result<Self, StorageError>;
+    pub fn open_at(root: PathBuf, secrets: Arc<dyn SecretStore>) -> Result<Self, StorageError>;
+    pub fn settings(&self) -> Settings;
+    pub fn save_settings(&self, settings: &Settings) -> Result<(), StorageError>;
+    pub fn recent_files(&self) -> Vec<RecentFile>;
+    pub fn remember_file(&self, path: &Path, title: &str) -> Result<(), StorageError>;
+    pub fn forget_file(&self, path: &Path) -> Result<(), StorageError>;
+    pub fn history(&self, spec: &SpecKey) -> Vec<HistoryEntry>;
+    pub fn add_history(&self, spec: &SpecKey, entry: HistoryEntry) -> Result<(), StorageError>;
+    pub fn clear_history(&self, spec: &SpecKey) -> Result<(), StorageError>;
+    pub fn layout(&self, view: &str) -> Option<serde_json::Value>;
+    pub fn save_layout(&self, view: &str, layout: &serde_json::Value) -> Result<(), StorageError>;
+    pub fn drafts(&self, spec: &SpecKey) -> serde_json::Value;
+    pub fn save_drafts(&self, spec: &SpecKey, drafts: &serde_json::Value) -> Result<(), StorageError>;
+    pub fn secrets(&self) -> &dyn SecretStore;
+}
+pub struct SpecKey(..);
+impl SpecKey { pub fn for_path(path: &Path) -> Self; }
+pub trait SecretStore: Send + Sync { fn get(&self, key: &SecretKey) -> Result<Option<String>, StorageError>; fn set(&self, key: &SecretKey, value: &str) -> Result<(), StorageError>; fn remove(&self, key: &SecretKey) -> Result<(), StorageError>; fn persists(&self) -> bool; }
+pub struct SecretKey { pub spec: SpecKey, pub scheme: String, pub field: String }
+pub struct Settings { pub theme: ThemeChoice, pub interface_font: InterfaceFont, pub reduce_motion: bool, pub show_mascot: bool, pub request_timeout_seconds: u64, pub follow_redirects: bool, pub verify_tls: bool }
+pub enum ThemeChoice { System, Dark, Light }
+pub enum InterfaceFont { Pixel, ClearMono, System }
+pub struct RecentFile { pub path: PathBuf, pub title: String, pub opened_at: jiff::Timestamp }
+pub struct HistoryEntry { pub id: Uuid, pub sent_at: jiff::Timestamp, pub method: String, pub path: String, pub server: String, pub status: Option<u16>, pub error: Option<String>, pub elapsed_ms: u64 }
+```
+
+Data lives in the system's app data folder, or in `API_KITTEN_DATA_DIR` when it is set. Saved layouts carry a version number, and one that doesn't match is ignored.
+
+### kitten_ui
+
+`theme`, `text`, `pixel`, `icon`, `mascot` and one module per control. `kitten_ui::init(cx)` loads the fonts and installs the theme.

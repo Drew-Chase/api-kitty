@@ -1,0 +1,26 @@
+[package]
+name = "api-kitten"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+description = "Create and test API endpoints. Your OpenAPI file is the document."
+autotests = false
+
+[features]
+driver = ["gpui-kit/driver"]
+
+[dependencies]
+kitten_spec.workspace = true
+kitten_contract.workspace = true
+kitten_http.workspace = true
+kitten_storage.workspace = true
+kitten_ui.workspace = true
+anyhow.workspace = true
+async-channel.workspace = true
+gpui-kit.workspace = true
+jiff.workspace = true
+rfd.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
