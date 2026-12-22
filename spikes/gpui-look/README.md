@@ -96,5 +96,5 @@ The test now does all of these.
 - Layouts save and restore with `area.dump` and `area.load`, and every panel type needs
   `register_panel`. `DockEvent::LayoutChanged` fires on changes.
 
-**Recommendation:** use `gpui-kit`. Nothing left blocks the design. Its code editor has
+**Decision (2026-12-22):** `gpui-kit` is confirmed. Nothing left blocks the design. Its code editor has
 not been tested.

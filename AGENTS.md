@@ -17,7 +17,7 @@ Key facts:
 
 - **Language:** Rust. Edition and workspace layout: not decided yet.
 - **Key dependencies:** GPUI for the UI. `gpui-kit` (dock, code editor, theming) is
-  the candidate component library, not yet confirmed.
+  the component library. Its code editor has not been tested yet.
 - **Target platform(s):** Windows is the development machine. Others: not decided yet.
 - **Data / formats / protocols:** reads and writes OpenAPI v3 JSON and YAML only.
   Anything OpenAPI has no field for (secret values, request history, panel layout)
@@ -34,19 +34,19 @@ Key facts:
 
 Read this first when starting on a new machine or in a new session. Keep it current.
 
-- **Done, waiting for a decision:** the GPUI look and docking test. Its checklist is
-  finished and it recommends `gpui-kit`, which the user has not confirmed yet.
+- **Done:** the GPUI look and docking test. Its checklist is
+  finished, and `gpui-kit` is confirmed as a result.
   [spikes/gpui-look/README.md](spikes/gpui-look/README.md) has the results, the
   remaining problems and how to run it. Its code may be edited.
-- **Next:** confirm `gpui-kit`, then make the decisions listed under "Undecided", then
-  start the app shell when the user asks for it.
+- **Next:** make the decisions listed under "Undecided", then start the app shell when
+  the user asks for it.
 - **Roadmap:** https://github.com/users/Drew-Chase/projects/12 holds the full list of
   work. It is **public**, so keep private details out of it. "Released" is only for
   work that is part of an actual release; finished but unreleased work goes in
   "In Review". Reading or changing it needs `gh auth refresh -h github.com -s project`.
 - **Decisions already made:** pixel-art chrome with clean code text; the teal and nose
   pink palette; Pixelify Sans as the default interface font, with clearer fonts offered
-  in the appearance settings for accessibility.
+  in the appearance settings for accessibility; `gpui-kit` as the component library.
 
 New machine setup: Rust (1.100.1 is known to work) with the MSVC C++ build tools and a Windows SDK,
 Node (24 is known to work), and Microsoft Edge (used by the design check and export scripts).
