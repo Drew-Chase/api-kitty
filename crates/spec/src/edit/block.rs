@@ -1,0 +1,230 @@
+use serde_json::Value;
+
+use super::{
+    Child, Collection, Kind, Node, Shape,
+    render::{self, Position, Rendered},
+    splice::Splice,
+    style::{Notation, Style},
+};
+use crate::syntax::text;
+
+pub(super) fn replace(source: &str, style: &Style, parent: &Collection, child: &Child, value: &Value) -> Vec<Splice> {
+    let column = text::column(source, child.start);
+    let position = match parent.shape {
+        Shape::Mapping => Position::AfterKey,
+        Shape::Sequence => Position::AfterDash,
+    };
+    let rendered = render::block_value(value, style, column, position, child.node.scalar_style());
+    let extent = Extent::of(source, child, column);
+    extent.fill(style, child, rendered)
+}
+
+struct Extent {
+    head: std::ops::Range<usize>,
+    body: std::ops::Range<usize>,
+}
+
+impl Extent {
+    fn of(source: &str, child: &Child, column: usize) -> Self {
+        let from = child.value_from;
+        let node = &child.node;
+        if !node.is_block() {
+            return Self::of_inline_value(source, from, node.end.max(from));
+        }
+        let end = owned_end(source, node.end, column);
+        let first_line_end = text::line_end(source, from);
+        if starts_beside_introduction(source, from, node) {
+            return Self {
+                head: from..end,
+                body: end..end,
+            };
+        }
+        let header_end = if text::same_line(source, from, node.start) {
+            header_end(source, node.start)
+        } else {
+            from
+        };
+        Self {
+            head: from..header_end,
+            body: first_line_end..end,
+        }
+    }
+
+    fn of_inline_value(source: &str, from: usize, end: usize) -> Self {
+        let first_line_end = text::line_end(source, from);
+        let is_below_a_comment = first_line_end < end && source[from..first_line_end].trim_start().starts_with('#');
+        if is_below_a_comment {
+            return Self {
+                head: from..from,
+                body: first_line_end..text::line_end(source, end),
+            };
+        }
+        let line_end = text::line_end(source, end);
+        let has_only_space_after = source[end..line_end].trim().is_empty();
+        Self {
+            head: from..if has_only_space_after { line_end } else { end },
+            body: line_end..line_end,
+        }
+    }
+
+    fn fill(self, style: &Style, child: &Child, rendered: Rendered) -> Vec<Splice> {
+        let colon = if child.has_colon { "" } else { ":" };
+        let space = if rendered.head.is_empty() { "" } else { " " };
+        let head = format!("{colon}{space}{}", rendered.head);
+        let body = following_lines(&rendered.body, style);
+        if self.head.end == self.body.start {
+            return vec![Splice::replace(self.head.start..self.body.end, head + &body)];
+        }
+        vec![Splice::replace(self.head, head), Splice::replace(self.body, body)]
+    }
+}
+
+fn starts_beside_introduction(source: &str, from: usize, node: &Node) -> bool {
+    match &node.kind {
+        Kind::Collection(collection) => collection
+            .children
+            .first()
+            .is_some_and(|first| text::same_line(source, from, first.start)),
+        _ => false,
+    }
+}
+
+fn header_end(source: &str, start: usize) -> usize {
+    let line = &source[start..text::line_end(source, start)];
+    let header = line.split(" #").next().unwrap_or(line);
+    start + header.trim_end().len()
+}
+
+pub(super) fn following_lines(lines: &[String], style: &Style) -> String {
+    lines.iter().map(|line| format!("{}{line}", style.newline)).collect()
+}
+
+pub(super) fn owned_end(source: &str, node_end: usize, owner_column: usize) -> usize {
+    let mut end = text::line_end(source, node_end);
+    let mut next = text::next_line(source, node_end);
+    while let Some(start) = next {
+        let line_end = text::line_end(source, start);
+        let line = &source[start..line_end];
+        let is_comment = line.trim_start().starts_with('#');
+        if is_comment && text::indentation(line) > owner_column {
+            end = line_end;
+        } else if !line.trim().is_empty() {
+            break;
+        }
+        next = text::next_line(source, start);
+    }
+    end
+}
+
+pub(super) fn insert(
+    source: &str,
+    style: &Style,
+    parent: &Collection,
+    index: usize,
+    key: Option<&str>,
+    value: &Value,
+) -> Vec<Splice> {
+    let column = text::column(source, parent.children[0].start);
+    let lines = match key {
+        Some(key) => render::entry_lines(key, value, style, column),
+        None => render::item_lines(value, style, column),
+    };
+    vec![insert_lines(source, style, parent, index, &lines)]
+}
+
+pub(super) fn insert_lines(source: &str, style: &Style, parent: &Collection, index: usize, lines: &[String]) -> Splice {
+    let first = &parent.children[0];
+    let column = text::column(source, first.start);
+    if index > 0 {
+        let previous_end = owned_end(source, parent.children[index - 1].end(), column);
+        return Splice::insert(previous_end, following_lines(lines, style));
+    }
+    let written = lines.join(style.newline);
+    let indent = " ".repeat(column);
+    Splice::insert(
+        first.start,
+        format!("{}{}{indent}", written.trim_start(), style.newline),
+    )
+}
+
+pub(super) fn remove(
+    source: &str,
+    style: &Style,
+    parent: &Collection,
+    index: usize,
+    keeps_leading_comments: bool,
+) -> Vec<Splice> {
+    let child = &parent.children[index];
+    let column = text::column(source, child.start);
+    let end = owned_end(source, child.end(), column);
+    if !text::starts_its_line(source, child.start) && !text::before_on_line(source, child.start).is_empty() {
+        return vec![Splice::delete(child.start..text::skip_space(source, end))];
+    }
+    let start = if keeps_leading_comments {
+        child.start - text::before_on_line(source, child.start).len()
+    } else {
+        first_attached_comment(source, child.start, column)
+    };
+    vec![Splice::delete(whole_lines(source, start, end, !style.is_cautious))]
+}
+
+pub(super) fn first_attached_comment(source: &str, offset: usize, column: usize) -> usize {
+    let mut start = text::line_start(source, offset);
+    while start > 0 {
+        let previous = text::line_start(source, start - 1);
+        let line = &source[previous..start];
+        if !line.trim_start().starts_with('#') || text::indentation(line) != column {
+            break;
+        }
+        start = previous;
+    }
+    start
+}
+
+fn whole_lines(source: &str, start: usize, end: usize, may_trim_last_break: bool) -> std::ops::Range<usize> {
+    let Some(mut after) = text::next_line(source, end) else {
+        if !may_trim_last_break {
+            return start..end;
+        }
+        let before = &source[..start];
+        let without_feed = before.strip_suffix('\n').unwrap_or(before);
+        let previous_end = without_feed.strip_suffix('\r').unwrap_or(without_feed).len();
+        return previous_end..end;
+    };
+    let is_blank_line_before = start > 0 && source[text::line_start(source, start - 1)..start].trim().is_empty();
+    while is_blank_line_before && after < source.len() {
+        let next = text::next_line(source, after).unwrap_or(source.len());
+        if !source[after..next].trim().is_empty() {
+            break;
+        }
+        after = next;
+    }
+    start..after
+}
+
+pub(super) fn replace_root(source: &str, style: &Style, root: &Node, value: &Value) -> Vec<Splice> {
+    let written = root_text(style, value);
+    if !root.is_absent() {
+        let end = if root.is_block() {
+            owned_end(source, root.end, 0)
+        } else {
+            root.end
+        };
+        return vec![Splice::replace(root.start..end, written)];
+    }
+    let is_json = style.notation != Notation::Yaml;
+    let needs_break = !source.is_empty() && !source.ends_with('\n') && !is_json;
+    let separator = if needs_break { style.newline } else { "" };
+    vec![Splice::insert(
+        source.len(),
+        format!("{separator}{written}{}", style.newline),
+    )]
+}
+
+fn root_text(style: &Style, value: &Value) -> String {
+    if style.notation == Notation::Yaml && render::is_populated(value) {
+        render::collection_lines(value, style, 0).join(style.newline)
+    } else {
+        render::flow_value(value, style, "")
+    }
+}

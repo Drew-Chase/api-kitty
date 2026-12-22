@@ -57,6 +57,7 @@ impl Document {
     pub fn open(path: &Path) -> Result<Self, SpecError>;
     pub fn new_spec(title: &str, format: Format) -> Self;
     pub fn save(&mut self) -> Result<(), SpecError>;
+    pub fn overwrite(&mut self) -> Result<(), SpecError>;
     pub fn save_as(&mut self, path: &Path) -> Result<(), SpecError>;
     pub fn path(&self) -> Option<&Path>;
     pub fn format(&self) -> Format;
@@ -111,7 +112,15 @@ pub struct Problem { pub severity: Severity, pub message: String, pub pointer: P
 pub struct Fix { pub label: String, .. }
 ```
 
-Lines count from 1. A document with a syntax error keeps its last good `value`, and edits other than `set_text`, `undo` and `redo` return `SpecError::Syntax` until it is fixed.
+Lines count from 1. A document with a syntax error keeps its last good `value`, and edits other than `set_text`, `undo` and `redo` return `SpecError::Syntax` until it is fixed. `parse` and `open` accept such files too, so they can be fixed in the source view. Swagger 2 files are refused.
+
+What the app must do:
+
+- When `save` returns `ChangedOnDisk`, offer to reload or to `overwrite`.
+- Treat pointers in `Operation`, `Parameter` and `Response` as resolved: editing a shared parameter edits the component. Say so in the form.
+- Debounce `set_text`. Each call reads the whole file again and is one undo step.
+- Compute `problems` off the UI thread, and call `usages_of` for one schema at a time, not for a whole list on every redraw.
+- Append to a list with the `/-` segment.
 
 ### kitten_contract
 
@@ -215,4 +224,4 @@ What packaging and CI need from it:
 - The window app id is `io.github.drew_chase.ApiKitten` in release builds and `api-kitten-dev` in debug builds.
 - `api-kitten --version` prints the version and exits without opening a display.
 - Release builds on Windows set `windows_subsystem = "windows"`, so no console opens.
-- The Flatpak reaches files only through portals, so saving can't rely on creating a file beside the spec.
+- The Flatpak reaches files only through portals, so `save` rewrites the spec in place there.

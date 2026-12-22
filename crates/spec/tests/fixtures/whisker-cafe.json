@@ -1,0 +1,477 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Whisker Cafe",
+    "version": "1.4.0",
+    "description": "Book time with a cat.\n\nEvery visit is with *one* cat.\n",
+    "contact": {
+      "name": "Front desk",
+      "email": "desk@whisker.example"
+    }
+  },
+  "servers": [
+    {
+      "url": "http://localhost:4000",
+      "description": "Local"
+    },
+    {
+      "url": "https://{region}.whisker.example/v1",
+      "description": "Staging",
+      "variables": {
+        "region": {
+          "default": "eu",
+          "enum": [
+            "eu",
+            "us"
+          ]
+        }
+      }
+    }
+  ],
+  "tags": [
+    {
+      "name": "cats",
+      "description": "Meet the cats"
+    },
+    {
+      "name": "visits"
+    },
+    {
+      "name": "treats"
+    }
+  ],
+  "security": [
+    {
+      "cafeToken": []
+    }
+  ],
+  "paths": {
+    "/cats": {
+      "get": {
+        "tags": [
+          "cats"
+        ],
+        "operationId": "listCats",
+        "summary": "List the cats",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "name": "mood",
+            "in": "query",
+            "description": "Only cats in this mood",
+            "schema": {
+              "$ref": "#/components/schemas/Mood"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The cats",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Cat"
+                  }
+                },
+                "examples": {
+                  "two": {
+                    "summary": "Two cats",
+                    "value": [
+                      {
+                        "id": "cat_mochi",
+                        "name": "Mochi",
+                        "mood": "playful"
+                      },
+                      {
+                        "id": "cat_biscuit",
+                        "name": "Biscuit",
+                        "mood": "napping"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "cats"
+        ],
+        "operationId": "addCat",
+        "summary": "Add a cat",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CatInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Cat added",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cat"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cafeToken": [],
+            "staffKey": []
+          }
+        ]
+      }
+    },
+    "/cats/{catId}": {
+      "parameters": [
+        {
+          "name": "catId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "pattern": "^cat_"
+          },
+          "example": "cat_mochi"
+        }
+      ],
+      "get": {
+        "tags": [
+          "cats"
+        ],
+        "operationId": "getCat",
+        "summary": "Get one cat",
+        "responses": {
+          "200": {
+            "description": "The cat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cat"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/visits": {
+      "post": {
+        "tags": [
+          "visits"
+        ],
+        "operationId": "bookVisit",
+        "summary": "Book a visit",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VisitInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Visit booked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Visit"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "That cat is napping",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cafeToken": []
+          }
+        ]
+      }
+    },
+    "/visits/{visitId}": {
+      "put": {
+        "tags": [
+          "visits"
+        ],
+        "operationId": "moveVisit",
+        "summary": "Move a visit",
+        "description": "Changes the time of a visit and keeps the same id.",
+        "parameters": [
+          {
+            "name": "visitId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "visit_8f21"
+          },
+          {
+            "name": "notifyGuest",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VisitInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Visit moved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Visit"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "visits"
+        ],
+        "operationId": "cancelVisit",
+        "deprecated": true,
+        "parameters": [
+          {
+            "name": "visitId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Visit cancelled"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/treats": {
+      "get": {
+        "tags": [
+          "treats"
+        ],
+        "operationId": "listTreats",
+        "summary": "List the treats",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Every treat on the menu",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Treat"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "Limit": {
+        "name": "limit",
+        "in": "query",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 20
+        }
+      }
+    },
+    "responses": {
+      "NotFound": {
+        "description": "Nothing has that id",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Cat": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "mood"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "readOnly": true
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "mood": {
+            "$ref": "#/components/schemas/Mood"
+          },
+          "friends": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Cat"
+            }
+          }
+        }
+      },
+      "CatInput": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "Mood": {
+        "type": "string",
+        "enum": [
+          "playful",
+          "napping",
+          "grumpy"
+        ]
+      },
+      "Problem": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          }
+        }
+      },
+      "Treat": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "priceCents": {
+            "type": "integer"
+          }
+        }
+      },
+      "Visit": {
+        "description": "A confirmed or pending booking with one cat.",
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "cat",
+          "startsAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "confirmed",
+              "cancelled"
+            ]
+          },
+          "cat": {
+            "$ref": "#/components/schemas/Cat"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "VisitInput": {
+        "type": "object",
+        "properties": {
+          "catId": {
+            "type": "string"
+          },
+          "durationMinutes": {
+            "type": "integer",
+            "minimum": 15,
+            "maximum": 120,
+            "default": 30
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "cafeToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      },
+      "staffKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Staff-Key",
+        "description": "Only for staff"
+      }
+    }
+  }
+}
