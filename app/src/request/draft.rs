@@ -35,6 +35,7 @@ pub struct FieldDraft {
 #[serde(default)]
 pub struct BodyDraft {
     pub content_type: Option<String>,
+    pub left_out: bool,
     pub text: String,
     pub fields: Vec<FormFieldDraft>,
     pub file: Option<PathBuf>,
@@ -78,10 +79,8 @@ impl RequestDraft {
     pub(crate) fn following_spec(self, fresh: RequestDraft) -> Self {
         let parameters = fresh.parameters.into_iter();
         let parameters = parameters.map(|parameter| self.keep_value(parameter)).collect();
-        let body = match self.body.content_type {
-            Some(_) => self.body,
-            None => fresh.body,
-        };
+        let was_chosen = self.body.left_out || self.body.content_type.is_some();
+        let body = if was_chosen { self.body } else { fresh.body };
         Self {
             parameters,
             body,
@@ -107,6 +106,13 @@ impl ParameterDraft {
 }
 
 impl BodyDraft {
+    pub fn left_out() -> Self {
+        Self {
+            left_out: true,
+            ..Self::default()
+        }
+    }
+
     pub fn is_blank(&self) -> bool {
         self.text.trim().is_empty() && self.fields.is_empty() && self.file.is_none()
     }

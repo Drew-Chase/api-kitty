@@ -155,7 +155,7 @@ impl RequestPanel {
             self.other_bodies.insert(current, body);
         }
         let Some(wanted) = wanted else {
-            return self.edit(|draft| draft.body = BodyDraft::default(), cx);
+            return self.edit(|draft| draft.body = BodyDraft::left_out(), cx);
         };
         match self.other_bodies.remove(&wanted) {
             Some(known) => self.edit(|draft| draft.body = known, cx),

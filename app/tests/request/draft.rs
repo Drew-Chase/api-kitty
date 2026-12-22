@@ -1,6 +1,6 @@
 use kitten_spec::{Method, ParameterLocation};
 
-use super::{ParameterDraft, RequestDraft};
+use super::{BodyDraft, ParameterDraft, RequestDraft};
 use crate::request::prefill;
 use crate::support::{SPEC, operation, spec};
 
@@ -38,4 +38,19 @@ fn typed_values_stay_when_the_spec_changes() {
     );
     assert!(draft.parameter(ParameterLocation::Query, "include").is_none());
     assert_eq!(draft.parameter(ParameterLocation::Query, "locale").unwrap().value, "en");
+}
+
+#[test]
+fn leaving_out_the_body_survives_a_spec_change() {
+    let spec = spec(SPEC);
+    let with_body = || prefill(&spec, &operation(&spec, Method::Post, "/visits"));
+    assert!(with_body().body.content_type.is_some());
+
+    let mut draft = with_body();
+    draft.body = BodyDraft::left_out();
+    assert!(draft.following_spec(with_body()).body.content_type.is_none());
+
+    let mut never_had_one = with_body();
+    never_had_one.body = BodyDraft::default();
+    assert!(never_had_one.following_spec(with_body()).body.content_type.is_some());
 }

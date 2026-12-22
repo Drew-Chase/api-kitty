@@ -167,6 +167,7 @@ impl Cleaner<'_> {
     fn body(&mut self, body: &BodyDraft) -> BodyDraft {
         BodyDraft {
             content_type: body.content_type.clone(),
+            left_out: body.left_out,
             text: self.body_text(&body.text),
             fields: body.fields.iter().map(|field| self.form_field(field)).collect(),
             file: body.file.clone(),
