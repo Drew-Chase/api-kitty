@@ -48,12 +48,12 @@ impl Pointer {
         self.0.starts_with(&ancestor.0)
     }
 
-    pub(crate) fn from_fragment(reference: &str) -> Option<Self> {
+    pub fn from_fragment(reference: &str) -> Option<Self> {
         let decoded = percent_decode(reference.strip_prefix('#')?)?;
         Self::parse(&decoded).ok()
     }
 
-    pub(crate) fn to_fragment(&self) -> String {
+    pub fn to_fragment(&self) -> String {
         format!("#{}", percent_encode(&self.to_string()))
     }
 

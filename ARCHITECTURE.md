@@ -49,6 +49,8 @@ impl Pointer {
     pub fn child(&self, key: impl ToString) -> Self;
     pub fn parent(&self) -> Option<Self>;
     pub fn segments(&self) -> &[String];
+    pub fn from_fragment(reference: &str) -> Option<Self>;
+    pub fn to_fragment(&self) -> String;
 }
 
 pub struct Document { .. }

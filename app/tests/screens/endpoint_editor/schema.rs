@@ -99,6 +99,8 @@ fn odd_schema_names_are_escaped() {
     assert_eq!(reference_to("A/b c~"), "#/components/schemas/A~1b%20c~0");
     let list = json!({ "type": "array", "items": { "$ref": reference_to("Cat") } });
     assert_eq!(referenced_schema(&list).as_deref(), Some("Cat"));
+    let awkward = json!({ "$ref": reference_to("A/b c~") });
+    assert_eq!(referenced_schema(&awkward).as_deref(), Some("A/b c~"));
     assert_eq!(
         referenced_schema(&json!({ "$ref": "#/components/schemas/Cat/properties/a" })),
         None

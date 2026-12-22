@@ -1,3 +1,4 @@
+use kitten_spec::Pointer;
 use serde_json::{Map, Value, json};
 
 const COMPOSITION: [&str; 6] = ["$ref", "allOf", "anyOf", "oneOf", "not", "const"];
@@ -33,16 +34,12 @@ impl SchemaChoice {
     }
 }
 
-pub fn reference_to(name: &str) -> String {
-    let escaped = name.replace('~', "~0").replace('/', "~1");
-    let mut reference = "#/components/schemas/".to_owned();
-    for byte in escaped.bytes() {
-        match byte {
-            b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'.' | b'_' | b'-' | b'~' => reference.push(byte.into()),
-            other => reference.push_str(&format!("%{other:02X}")),
-        }
-    }
-    reference
+fn reference_to(name: &str) -> String {
+    schemas().child(name).to_fragment()
+}
+
+fn schemas() -> Pointer {
+    Pointer::root().child("components").child("schemas")
 }
 
 pub fn choose(current: Option<&Value>, choice: &SchemaChoice, as_list: bool, is_3_0: bool) -> Value {
@@ -137,8 +134,9 @@ pub fn with_null(schema: &Value, on: bool, is_3_0: bool) -> Value {
 
 pub fn referenced_schema(schema: &Value) -> Option<String> {
     let target = |schema: &Value| {
-        let name = schema.get("$ref")?.as_str()?.strip_prefix("#/components/schemas/")?;
-        (!name.contains('/')).then(|| name.replace("~1", "/").replace("~0", "~"))
+        let pointer = Pointer::from_fragment(schema.get("$ref")?.as_str()?)?;
+        let is_a_whole_schema = pointer.parent()? == schemas();
+        pointer.last().filter(|_| is_a_whole_schema).map(str::to_owned)
     };
     target(schema).or_else(|| target(schema.get("items")?))
 }
