@@ -86,20 +86,20 @@ impl HistoryPanel {
         cx.notify();
     }
 
-    pub(super) fn on_list_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        let modifiers = event.keystroke.modifiers;
-        let key = event.keystroke.key.as_str();
-        if key == "f" && modifiers.secondary(cx) {
+    pub(super) fn on_panel_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        if event.keystroke.key == "f" && event.keystroke.modifiers.secondary(cx) {
             self.show_filter(window, cx);
             cx.stop_propagation();
-            return;
         }
-        if modifiers.modified() || self.shown.is_empty() {
+    }
+
+    pub(super) fn on_list_key(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+        if event.keystroke.modifiers.modified() || self.shown.is_empty() {
             return;
         }
         let last = self.shown.len() - 1;
         let at = self.cursor_position(cx);
-        match key {
+        match event.keystroke.key.as_str() {
             "down" => self.move_cursor(at.map_or(0, |at| (at + 1).min(last)), cx),
             "up" => self.move_cursor(at.map_or(0, |at| at.saturating_sub(1)), cx),
             "pagedown" => self.move_cursor(at.map_or(0, |at| (at + PAGE).min(last)), cx),

@@ -15,7 +15,7 @@ impl Render for HistoryPanel {
             .flex_col()
             .size_full()
             .min_h_0()
-            .on_key_down(cx.listener(Self::on_list_key))
+            .on_key_down(cx.listener(Self::on_panel_key))
             .when(has_entries && self.is_filtering, |panel| {
                 panel.child(self.filter_bar(cx))
             })
@@ -100,6 +100,7 @@ impl HistoryPanel {
                 .relative()
                 .size_full()
                 .track_focus(&self.focus.clone().tab_index(0).tab_stop(true))
+                .on_key_down(cx.listener(Self::on_list_key))
                 .on_action(cx.listener(|panel, _: &SendRequest, _, cx| {
                     if let Some(id) = panel.cursor {
                         panel.send_again(id, cx);
