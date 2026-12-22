@@ -174,20 +174,30 @@ impl Storage {
     pub fn save_layout(&self, view: &str, layout: &serde_json::Value) -> Result<(), StorageError>;
     pub fn drafts(&self, spec: &SpecKey) -> serde_json::Value;
     pub fn save_drafts(&self, spec: &SpecKey, drafts: &serde_json::Value) -> Result<(), StorageError>;
+    pub fn remember_endpoint_count(&self, path: &Path, count: u32) -> Result<(), StorageError>;
+    pub fn forget_spec(&self, spec: &SpecKey) -> Result<(), StorageError>;
     pub fn secrets(&self) -> &dyn SecretStore;
 }
 pub struct SpecKey(..);
 impl SpecKey { pub fn for_path(path: &Path) -> Self; }
 pub trait SecretStore: Send + Sync { fn get(&self, key: &SecretKey) -> Result<Option<String>, StorageError>; fn set(&self, key: &SecretKey, value: &str) -> Result<(), StorageError>; fn remove(&self, key: &SecretKey) -> Result<(), StorageError>; fn persists(&self) -> bool; }
 pub struct SecretKey { pub spec: SpecKey, pub scheme: String, pub field: String }
-pub struct Settings { pub theme: ThemeChoice, pub interface_font: InterfaceFont, pub reduce_motion: bool, pub show_mascot: bool, pub request_timeout_seconds: u64, pub follow_redirects: bool, pub verify_tls: bool }
+pub struct Settings { pub theme: ThemeChoice, pub interface_font: InterfaceFont, pub code_font_size: u16, pub reduce_motion: bool, pub show_mascot: bool, pub request_timeout_seconds: u64, pub follow_redirects: bool, pub verify_tls: bool }
 pub enum ThemeChoice { System, Dark, Light }
 pub enum InterfaceFont { Pixel, ClearMono, System }
-pub struct RecentFile { pub path: PathBuf, pub title: String, pub opened_at: jiff::Timestamp }
+pub struct RecentFile { pub path: PathBuf, pub title: String, pub opened_at: jiff::Timestamp, pub endpoint_count: Option<u32> }
 pub struct HistoryEntry { pub id: Uuid, pub sent_at: jiff::Timestamp, pub method: String, pub path: String, pub server: String, pub status: Option<u16>, pub error: Option<String>, pub elapsed_ms: u64 }
 ```
 
 Data lives in the system's app data folder, or in `API_KITTEN_DATA_DIR` when it is set. Saved layouts carry a version number, and one that doesn't match is ignored.
+
+What the app must do:
+
+- Call the keychain only from a background thread. It can block while the system asks the user to unlock it.
+- Remove secrets from server URLs and error text before saving history or drafts.
+- Put the server in `SecretKey::field` when a value differs per server.
+- Delete a spec's secrets by key. `forget_spec` clears only history and drafts.
+- Test with `open_at` and `SessionStore`. `API_KITTEN_DATA_DIR` moves the files but not the keychain.
 
 ### kitten_ui
 
