@@ -36,9 +36,9 @@ Read this first when starting on a new machine or in a new session. Keep it curr
 - **In progress:** finishing the first version of the app, which the user asked for on
   2026-12-22, so application code may be written. Every screen in `app` is built, joined by
   the shell and tested together on Linux.
-- **Not tested yet:** Windows and macOS, the system keychain, the window buttons and
-  dragging on a real desktop, screen readers, the GitHub Actions workflows, and the MSI,
-  macOS, Flatpak and ARM packages.
+- **Not tested yet:** using the app on Windows or macOS, the system keychain, the window buttons and
+  dragging on a real desktop, screen readers, the release workflow, and the MSI, macOS,
+  Flatpak and ARM packages. CI does run the tests on Windows and macOS.
 - **Running it safely:** set `API_KITTEN_SECRETS=session` to stay off the system keychain,
   and `API_KITTEN_DATA_DIR` to a scratch folder to keep real app data out of tests.
 - **Done:** the GPUI look and docking test in
