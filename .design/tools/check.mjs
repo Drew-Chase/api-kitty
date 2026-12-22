@@ -1,4 +1,4 @@
-// Checks the mockups in a headless browser: script errors, clipped controls at two window sizes,
+// Checks the mockups in a headless browser: script errors, clipped controls at two window sizes in every font,
 // colors that bypass tokens.json, and every docking operation.
 // Usage: node .design/tools/check.mjs
 import { spawn } from "node:child_process";
@@ -52,16 +52,22 @@ try {
   };
   await send("Runtime.enable"); await send("Page.enable");
 
-  for (const [width, height] of [[1440, 900], [1024, 700]]) {
+  for (const font of ["pixel", "mono", "system"]) for (const [width, height] of [[1440, 900], [1024, 700]]) {
     await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
-    for (const s of screens) {
+    for (const s of screens.filter((s) => !s.font)) {
       errors = [];
-      await open(s.file, "?static");
+      await open(s.file, "?static&font=" + font);
       const clipped = await evaluate(`$$(".btn,.tab,.tools,.subtabs,.tablist,.title,.status,.chip,.select,.dialog,.prop,.grid").filter((e) => e.checkVisibility() && e.scrollWidth > e.clientWidth + 1)
         .map((e) => e.className + " '" + e.innerText.slice(0, 30).replace(/\\s+/g, " ") + "' by " + (e.scrollWidth - e.clientWidth)).join("; ")`);
-      report(!errors.length && !clipped, `${s.id} at ${width}x${height}`, [...errors, clipped].filter(Boolean).join("; "));
+      report(!errors.length && !clipped, `${s.id} at ${width}x${height}, ${font} font`, [...errors, clipped].filter(Boolean).join("; "));
     }
   }
+
+  await open("09b-settings");
+  report(await evaluate(`$('[data-set-font="mono"]').click(); getComputedStyle($(".menu")).fontFamily.startsWith('"JetBrains Mono"')`), "font setting applies at once");
+  await open("03-endpoint-editor");
+  report(await evaluate(`document.documentElement.dataset.font === "mono"`), "font setting is remembered");
+  await evaluate(`localStorage.removeItem("kitten.font")`);
 
   await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
   await open("02-workspace");

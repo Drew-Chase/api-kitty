@@ -68,7 +68,7 @@ out("mockups/generated/art.js",
     icons: iconSvg, logo: live(face()), mascot: Object.fromEntries(states.map((s) => [s, live(mascot(s))])) }, null, 1)};\n`);
 
 // Pages
-const page = (id, title) => `<!doctype html>
+const page = (id, title, font) => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -77,7 +77,8 @@ const page = (id, title) => `<!doctype html>
 <link rel="icon" href="../assets/logo/app-icon.svg">
 <link rel="stylesheet" href="generated/tokens.css">
 <link rel="stylesheet" href="kit.css">
-<script>document.documentElement.dataset.theme = new URLSearchParams(location.search).get("theme") || (() => { try { return localStorage.getItem("kitten.theme"); } catch { return null; } })() || "dark";</script>
+<script>document.documentElement.dataset.theme = new URLSearchParams(location.search).get("theme") || (() => { try { return localStorage.getItem("kitten.theme"); } catch { return null; } })() || "dark";
+document.documentElement.dataset.font = new URLSearchParams(location.search).get("font") || ${JSON.stringify(font ?? null)} || (() => { try { return localStorage.getItem("kitten.font"); } catch { return null; } })() || "pixel";</script>
 </head>
 <body data-screen="${id}">
 <script src="generated/art.js"></script>
@@ -89,7 +90,7 @@ const page = (id, title) => `<!doctype html>
 </body>
 </html>
 `;
-for (const s of screens) out(`mockups/${s.file}.html`, page(s.id, s.title));
+for (const s of screens) out(`mockups/${s.file}.html`, page(s.id, s.title, s.font));
 out("mockups/index.html", page("index", "Design index"));
 
 // Contrast

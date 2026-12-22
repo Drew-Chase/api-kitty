@@ -51,6 +51,12 @@ document.addEventListener("click", (e) => {
   }
   const box = e.target.closest('[role="checkbox"],[role="switch"]');
   if (box) box.setAttribute("aria-checked", box.getAttribute("aria-checked") !== "true");
+  const font = e.target.closest("[data-set-font]");
+  if (font) {
+    document.documentElement.dataset.font = font.dataset.setFont;
+    $$("[data-set-font]").forEach((b) => b.setAttribute("aria-checked", b === font));
+    try { localStorage.setItem("kitten.font", font.dataset.setFont); } catch {}
+  }
   if (e.target.closest("[data-theme-toggle]")) {
     const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
     document.documentElement.dataset.theme = next;

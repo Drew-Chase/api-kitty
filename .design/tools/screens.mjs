@@ -2,6 +2,7 @@
 export const screens = [
   { id: "welcome", file: "01-welcome", title: "Welcome" },
   { id: "workspace", file: "02-workspace", title: "Main workspace" },
+  { id: "workspace", file: "02b-workspace-clear-font", title: "Main workspace, clear font", font: "mono" },
   { id: "endpoint", file: "03-endpoint-editor", title: "Endpoint editor" },
   { id: "schemas", file: "04-schema-editor", title: "Schema editor" },
   { id: "source", file: "05-source-view", title: "Source view" },
