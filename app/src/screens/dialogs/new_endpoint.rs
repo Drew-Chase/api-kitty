@@ -25,7 +25,7 @@ impl EventEmitter<DismissEvent> for NewEndpointDialog {}
 
 impl NewEndpointDialog {
     pub fn new(state: AppState, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let path = text_state("/", "/cats/{catId}", window, cx);
+        let path = text_state("", "/cats/{catId}", window, cx);
         let focus = path.read(cx).focus_handle(cx);
         window.defer(cx, move |window, cx| focus.focus(window, cx));
         let typing = cx.subscribe(&path, |dialog, _, event, cx| match event {
