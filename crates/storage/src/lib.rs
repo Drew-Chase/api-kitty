@@ -15,7 +15,7 @@ pub use error::StorageError;
 pub use history::{HISTORY_LIMIT, HistoryEntry};
 pub use jiff::Timestamp;
 pub use recent::{RECENT_LIMIT, RecentFile};
-pub use secrets::{KeychainStore, SecretKey, SecretStore, SessionStore};
+pub use secrets::{KeychainStore, SECRETS_VARIABLE, SecretKey, SecretStore, SessionStore};
 pub use settings::{InterfaceFont, Settings, ThemeChoice};
 pub use spec_key::SpecKey;
 pub use storage::Storage;
