@@ -9,6 +9,7 @@ pub type Choice = Pin<Box<dyn Future<Output = Option<PathBuf>>>>;
 
 pub trait FilePicker {
     fn choose_spec(&self) -> Choice;
+    fn choose_file(&self) -> Choice;
     fn choose_save_path(&self, file_name: &str, format: Format) -> Choice;
 }
 
@@ -21,6 +22,11 @@ impl FilePicker for SystemFilePicker {
             .add_filter("OpenAPI specs", &["yaml", "yml", "json"])
             .add_filter("All files", &["*"])
             .pick_file();
+        Box::pin(async move { choosing.await.map(|file| file.path().to_owned()) })
+    }
+
+    fn choose_file(&self) -> Choice {
+        let choosing = AsyncFileDialog::new().set_title("Choose a file").pick_file();
         Box::pin(async move { choosing.await.map(|file| file.path().to_owned()) })
     }
 

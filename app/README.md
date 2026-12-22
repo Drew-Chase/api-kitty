@@ -114,6 +114,7 @@ Also subscribe to the workspace and call `follow_active_document` on `ActiveDocu
 | Change | |
 |---|---|
 | `open(path)`, `choose_and_open()` | A spec that is already open is shown instead |
+| `choose_file()` | Asks for any file, such as one to send. Returns the `Choice` to await |
 | `create(title, format)`, `open_sample()` | A spec without a file |
 | `activate(&document)`, `show_view(view)` | |
 | `save(&document)`, `save_as(&document)` | `Task<SaveOutcome>`. `save` asks for a path when there is none |
@@ -142,6 +143,7 @@ One per open spec.
 | `revision()` | Goes up with every change to the text |
 | `path()`, `file_name()`, `is_dirty()`, `disk_state()` | |
 | `problems()`, `problem_count(severity)`, `is_checking_problems()` | |
+| `is_operation_changed(key)` | Whether one operation differs from the saved file. Cheap enough to call on every draw |
 | `unsaved_changes()` | What the unsaved changes dialog lists. Compares two specs, so don't call it on every draw |
 
 `outline()` is worked out once per change. Prefer it to `spec().operations()`, which reads the whole spec again.

@@ -1,9 +1,9 @@
 use gpui_kit::{ClickEvent, Context, Focusable, Window};
 use kitten_ui::prelude::*;
-use rfd::AsyncFileDialog;
 
 use super::RequestPanel;
 use super::fields::FieldId;
+use crate::state::AppState;
 
 impl RequestPanel {
     pub(super) fn choose_file_button(&self, id: FieldId, cx: &Context<Self>) -> IconButton {
@@ -12,10 +12,9 @@ impl RequestPanel {
     }
 
     pub(super) fn choose_file(&mut self, id: FieldId, cx: &mut Context<Self>) {
-        let choosing = AsyncFileDialog::new().set_title("Choose a file").pick_file();
+        let choosing = AppState::global(cx).workspace.read(cx).choose_file();
         cx.spawn(async move |panel, cx| {
-            let Some(chosen) = choosing.await else { return };
-            let path = chosen.path().to_owned();
+            let Some(path) = choosing.await else { return };
             let _ = panel.update(cx, |panel, cx| panel.edit(|draft| id.write_path(draft, path), cx));
         })
         .detach();

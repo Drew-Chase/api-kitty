@@ -312,3 +312,43 @@ fn copying_as_curl_leaves_the_secret_out(cx: &mut TestAppContext) {
     assert!(copied.starts_with("curl "));
     assert!(!copied.contains("purr-secret"));
 }
+
+#[gpui_kit::test]
+fn a_shorter_value_with_wide_characters_keeps_the_cursor_valid(cx: &mut TestAppContext) {
+    let mut opened = open(get_cat(), cx);
+    opened.show(RequestTab::Params);
+    let input = opened.input(&cat_id());
+    opened.focus(&input);
+    opened.cx.simulate_input("abcd");
+    opened.session.update(opened.cx, |session, cx| {
+        session.edit_draft(|draft| cat_id().write(draft, "\u{1f431}\u{1f431}".to_owned()), cx);
+    });
+    opened.cx.run_until_parked();
+    opened.cx.simulate_input("!");
+    let text = input.read_with(opened.cx, |input, _| input.value().to_string());
+    assert_eq!(text.matches('\u{1f431}').count(), 2);
+    assert!(text.contains('!'));
+}
+
+#[gpui_kit::test]
+fn a_chosen_file_and_an_unsaved_operation_are_shown(cx: &mut TestAppContext) {
+    let opened = open(book_visit(), cx);
+    let path = std::path::PathBuf::from("photo.png");
+    *opened.app.picker.answer.borrow_mut() = Some(path.clone());
+    opened
+        .panel
+        .update(opened.cx, |panel, cx| panel.choose_file(FieldId::BodyFile, cx));
+    opened.cx.run_until_parked();
+    let file = opened
+        .session
+        .read_with(opened.cx, |session, _| session.draft().unwrap().body.file.clone());
+    assert_eq!(file, Some(path));
+
+    let is_dirty = |panel: &RequestPanel, cx: &gpui_kit::App| panel.is_dirty(cx);
+    assert!(!opened.panel.read_with(opened.cx, is_dirty));
+    opened.document.update(opened.cx, |document, cx| {
+        document.set(at("/paths/~1visits/post/summary"), "Book", cx);
+    });
+    opened.cx.run_until_parked();
+    assert!(opened.panel.read_with(opened.cx, is_dirty));
+}

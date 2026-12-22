@@ -252,6 +252,10 @@ impl PanelFace for RequestPanel {
         Some(PanelMark::Method(self.key(cx).method.to_string().into()))
     }
 
+    fn is_dirty(&self, cx: &App) -> bool {
+        self.document.read(cx).is_operation_changed(self.key(cx))
+    }
+
     fn has_close_button(&self, _: &App) -> bool {
         true
     }

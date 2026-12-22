@@ -4,6 +4,7 @@ use gpui_kit::{AppContext, AsyncApp, Context, EntityId, WeakEntity};
 use kitten_spec::{Document, Format, SpecError};
 
 use super::{Workspace, WorkspaceEvent};
+use crate::file_picker::Choice;
 use crate::state::Snapshot;
 use crate::state::document::LocalData;
 
@@ -35,6 +36,10 @@ impl Workspace {
 
     pub fn is_opening(&self) -> bool {
         self.opening > 0
+    }
+
+    pub fn choose_file(&self) -> Choice {
+        self.picker.choose_file()
     }
 
     pub fn choose_and_open(&mut self, cx: &mut Context<Self>) {

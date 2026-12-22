@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use serde_json::Value;
 
 use super::OpenDocument;
@@ -10,7 +12,7 @@ pub enum ChangeKind {
     Removed,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum ChangedPlace {
     Operation(OperationKey),
     Schema(String),
@@ -39,6 +41,14 @@ impl OpenDocument {
         }
         changes
     }
+
+    pub fn is_operation_changed(&self, key: &OperationKey) -> bool {
+        self.is_dirty() && operation_value(&self.saved, key) != operation_value(&self.snapshot, key)
+    }
+}
+
+fn operation_value<'a>(snapshot: &'a Snapshot, key: &OperationKey) -> Option<&'a Value> {
+    snapshot.document.get(&snapshot.outline.operation(key)?.pointer)
 }
 
 fn places(snapshot: &Snapshot) -> Entries<'_> {
@@ -54,16 +64,17 @@ fn places(snapshot: &Snapshot) -> Entries<'_> {
 }
 
 fn compare(before: &Entries<'_>, after: &Entries<'_>) -> Vec<UnsavedChange> {
-    let find = |entries: &Entries<'_>, wanted: &ChangedPlace| entries.iter().position(|(place, _)| place == wanted);
+    let known_before: HashMap<_, _> = before.iter().map(|(place, value)| (place, value)).collect();
+    let known_after: HashMap<_, _> = after.iter().map(|(place, value)| (place, value)).collect();
     let present = after.iter().filter_map(|(place, value)| {
-        let kind = match find(before, place) {
+        let kind = match known_before.get(place) {
             None => ChangeKind::Added,
-            Some(index) if before[index].1 != *value => ChangeKind::Changed,
+            Some(old) if *old != value => ChangeKind::Changed,
             Some(_) => return None,
         };
         Some((place, kind))
     });
-    let removed = before.iter().filter(|(place, _)| find(after, place).is_none());
+    let removed = before.iter().filter(|(place, _)| !known_after.contains_key(place));
     present
         .chain(removed.map(|(place, _)| (place, ChangeKind::Removed)))
         .map(|(place, kind)| UnsavedChange {

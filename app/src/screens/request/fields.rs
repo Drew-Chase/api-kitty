@@ -202,7 +202,7 @@ impl BoundField {
             return;
         }
         self.input.update(cx, |input, cx| {
-            let cursor = input.cursor().min(text.len());
+            let cursor = text.floor_char_boundary(input.cursor());
             input.set_value(text.clone(), window, cx);
             if input.focus_handle(cx).is_focused(window) {
                 input.set_selected_range(cursor..cursor, cx);

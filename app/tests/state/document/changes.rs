@@ -3,7 +3,7 @@ use kitten_spec::Method;
 
 use super::{ChangeKind, ChangedPlace, UnsavedChange};
 use crate::state::OperationKey;
-use crate::support::{SPEC, TestApp, at, get_cat};
+use crate::support::{SPEC, TestApp, at, book_visit, get_cat};
 
 fn change(place: ChangedPlace, kind: ChangeKind) -> UnsavedChange {
     UnsavedChange { place, kind }
@@ -22,6 +22,11 @@ fn lists_what_would_be_lost(cx: &mut TestAppContext) {
     });
     cx.run_until_parked();
     let treats = OperationKey::new(Method::Get, "/treats");
+    document.read_with(cx, |document, _| {
+        assert!(document.is_operation_changed(&get_cat()));
+        assert!(document.is_operation_changed(&treats));
+        assert!(!document.is_operation_changed(&book_visit()));
+    });
     let expected = [
         change(ChangedPlace::Operation(get_cat()), ChangeKind::Changed),
         change(ChangedPlace::Operation(treats), ChangeKind::Added),
