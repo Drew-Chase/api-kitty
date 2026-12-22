@@ -25,7 +25,7 @@ Key facts:
   lives in local app data and is **never** written to the spec.
 - **Design:** `.design/tokens.json` is the source of truth for colors. Pixel-art
   chrome, clean monospace for code and data, dark and light themes, dockable panels.
-- **Status:** the app is being built. See "Current Work" below.
+- **Status:** every screen is built, and nothing is released yet. See "Current Work" below.
 - **Decided on 2026-12-22:** OpenAPI 3.0 and 3.1; saving keeps YAML comments and key
   order; secrets go in the system keychain; `reqwest` sends requests; no code comments.
 
@@ -33,8 +33,14 @@ Key facts:
 
 Read this first when starting on a new machine or in a new session. Keep it current.
 
-- **In progress:** building the whole app, which the user asked for on 2026-12-22, so
-  application code may be written. The `crates` come first, then the screens in `app`.
+- **In progress:** finishing the first version of the app, which the user asked for on
+  2026-12-22, so application code may be written. Every screen in `app` is built, joined by
+  the shell and tested together on Linux.
+- **Not tested yet:** Windows and macOS, the system keychain, the window buttons and
+  dragging on a real desktop, screen readers, the GitHub Actions workflows, and the MSI,
+  macOS, Flatpak and ARM packages.
+- **Running it safely:** set `API_KITTEN_SECRETS=session` to stay off the system keychain,
+  and `API_KITTEN_DATA_DIR` to a scratch folder to keep real app data out of tests.
 - **Done:** the GPUI look and docking test in
   [spikes/gpui-look/README.md](spikes/gpui-look/README.md), which lists what the app has
   to handle itself.
