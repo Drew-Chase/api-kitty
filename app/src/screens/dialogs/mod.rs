@@ -1,59 +1,24 @@
-use gpui_kit::{Context, Entity, IntoElement, ParentElement, Render, Window, div};
+mod new_endpoint;
+mod new_spec;
+mod save_conflict;
+mod unsaved_changes;
 
-use crate::state::{AppState, OpenDocument};
+pub use new_endpoint::NewEndpointDialog;
+pub use new_spec::NewSpecDialog;
+pub use save_conflict::SaveConflictDialog;
+pub use unsaved_changes::UnsavedChangesDialog;
 
-pub struct UnsavedChangesDialog;
+use gpui_kit::{Div, IntoElement, ParentElement, Styled, div, px};
+use kitten_ui::prelude::*;
 
-impl UnsavedChangesDialog {
-    pub fn new(_: AppState, _: Vec<Entity<OpenDocument>>, _: &mut Window, _: &mut Context<Self>) -> Self {
-        Self
-    }
-}
+const MASCOT_SCALE: u8 = 5;
 
-impl Render for UnsavedChangesDialog {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().child("Unsaved changes")
-    }
-}
-
-pub struct SaveConflictDialog;
-
-impl SaveConflictDialog {
-    pub fn new(_: AppState, _: Entity<OpenDocument>, _: &mut Window, _: &mut Context<Self>) -> Self {
-        Self
-    }
-}
-
-impl Render for SaveConflictDialog {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().child("Save conflict")
-    }
-}
-
-pub struct NewSpecDialog;
-
-impl NewSpecDialog {
-    pub fn new(_: AppState, _: &mut Window, _: &mut Context<Self>) -> Self {
-        Self
-    }
-}
-
-impl Render for NewSpecDialog {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().child("New spec")
-    }
-}
-
-pub struct NewEndpointDialog;
-
-impl NewEndpointDialog {
-    pub fn new(_: AppState, _: &mut Window, _: &mut Context<Self>) -> Self {
-        Self
-    }
-}
-
-impl Render for NewEndpointDialog {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().child("New endpoint")
-    }
+fn with_mascot(state: Mascot, content: impl IntoElement) -> Div {
+    div()
+        .flex()
+        .items_start()
+        .gap(px(20.))
+        .p(px(20.))
+        .child(div().flex_none().child(mascot(state).scale(MASCOT_SCALE)))
+        .child(div().flex_1().min_w_0().child(content))
 }
