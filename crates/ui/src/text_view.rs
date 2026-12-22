@@ -127,17 +127,17 @@ impl Selection {
 }
 
 impl TextView {
-    pub fn new(document: TextDocument, cx: &mut Context<Self>) -> Self {
+    pub fn new(document: impl Into<Arc<TextDocument>>, cx: &mut Context<Self>) -> Self {
         Self {
-            document: Arc::new(document),
+            document: document.into(),
             scroll: UniformListScrollHandle::new(),
             focus: cx.focus_handle(),
             selection: None,
         }
     }
 
-    pub fn set_document(&mut self, document: TextDocument, cx: &mut Context<Self>) {
-        self.document = Arc::new(document);
+    pub fn set_document(&mut self, document: impl Into<Arc<TextDocument>>, cx: &mut Context<Self>) {
+        self.document = document.into();
         self.selection = None;
         self.scroll.scroll_to_item(0, ScrollStrategy::Top);
         cx.notify();
