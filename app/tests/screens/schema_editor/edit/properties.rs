@@ -141,3 +141,17 @@ fn names_are_read_as_they_are_written_in_json() {
     edit(&mut spec, |spec| rename_property(spec, &property, "c~d")).unwrap();
     assert_eq!(spec.text(), json.replace("a/b", "c~d"));
 }
+
+#[test]
+fn renaming_finds_links_that_are_escaped_differently() {
+    let mut spec = parse(&CAFE.replace("Cat/properties/name\"", "%43at/properties/n%61me\""));
+    edit(&mut spec, |spec| {
+        rename_property(spec, &at("/components/schemas/Cat/properties/name"), "title")
+    })
+    .unwrap();
+    assert!(
+        spec.text().contains("#/components/schemas/Cat/properties/title"),
+        "{}",
+        spec.text()
+    );
+}

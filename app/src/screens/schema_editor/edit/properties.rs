@@ -2,7 +2,7 @@ use kitten_spec::{Document, Pointer, SpecError};
 use serde_json::{Value, json};
 
 use super::{Edited, NewType, Refusal, accept, keywords_at, list_at, positions, remove_from_list};
-use crate::screens::schema_editor::model::link::encode;
+use crate::screens::schema_editor::model::link::moved;
 
 const REQUIRED: &str = "required";
 const PROPERTIES: &str = "properties";
@@ -118,16 +118,12 @@ fn rename_in_required(spec: &mut Document, object: &Pointer, old_name: &str, new
 }
 
 fn redirect_links(spec: &mut Document, from: &Pointer, to: &Pointer) -> Result<(), SpecError> {
-    let (old, new) = (encode(from.segments()), encode(to.segments()));
     for holder in spec.usages_of(from) {
         let at = holder.child("$ref");
-        let written = spec.get(&at).and_then(Value::as_str).unwrap_or_default();
-        let inside = written
-            .strip_prefix(&old)
-            .filter(|rest| rest.is_empty() || rest.starts_with('/'));
-        if let Some(inside) = inside {
-            let redirected = format!("{new}{inside}");
-            spec.set(&at, json!(redirected))?;
+        let written = spec.get(&at).and_then(Value::as_str);
+        let target = written.and_then(Pointer::from_fragment);
+        if let Some(target) = target.filter(|target| target.starts_with(from)) {
+            spec.set(&at, json!(moved(&target, from, to).to_fragment()))?;
         }
     }
     Ok(())

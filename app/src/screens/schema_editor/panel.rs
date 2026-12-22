@@ -18,6 +18,7 @@ use super::details::{DetailsForm, FormEvent};
 use super::dialogs::{LinkDialog, LinkEvent, NameDialog, NameEvent, Purpose};
 use super::edit::{NewType, remove_property, schema_pointer, set_required};
 use super::model::clip;
+use super::model::link::moved;
 use super::model::tree::{PropertyRow, object_home, property_name, property_rows};
 use super::model::usage::{Place, Usage};
 use super::run::{notify_error, run_or_notify};
@@ -366,14 +367,6 @@ impl SchemaPanel {
             Place::Elsewhere(_) => self.reveal(usage.pointer.clone(), cx),
         }
     }
-}
-
-fn moved(at: &Pointer, from: &Pointer, to: &Pointer) -> Pointer {
-    if !at.starts_with(from) {
-        return at.clone();
-    }
-    let inside = &at.segments()[from.segments().len()..];
-    inside.iter().fold(to.clone(), |at, segment| at.child(segment))
 }
 
 fn owner_name(object: &Pointer) -> String {

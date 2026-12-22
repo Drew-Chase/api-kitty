@@ -1,4 +1,4 @@
-use super::{encode, link_to, linked_schema, short_name};
+use super::{link_to, linked_schema, short_name};
 
 #[test]
 fn names_survive_being_written_as_links() {
@@ -19,5 +19,4 @@ fn other_links_are_named_by_their_end() {
     assert_eq!(short_name("#/components/schemas/Cat/properties/id"), "id");
     assert_eq!(short_name("cats.yaml"), "cats.yaml");
     assert_eq!(short_name("cats/"), "cats/");
-    assert_eq!(encode(&["paths", "/cats/{id}"]), "#/paths/~1cats~1%7Bid%7D");
 }

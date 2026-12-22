@@ -1,33 +1,24 @@
-use std::fmt::Write;
-
-use url::form_urlencoded;
-
-const SCHEMAS: &str = "#/components/schemas/";
+use kitten_spec::Pointer;
 
 pub fn linked_schema(reference: &str) -> Option<String> {
-    let written = reference.strip_prefix(SCHEMAS).filter(|name| !name.contains('/'))?;
-    let decoded = decode(written)?;
-    Some(decoded.replace("~1", "/").replace("~0", "~"))
+    let target = Pointer::from_fragment(reference)?;
+    match target.segments() {
+        [components, schemas, name] if components == "components" && schemas == "schemas" => Some(name.clone()),
+        _ => None,
+    }
 }
 
 pub fn link_to(name: &str) -> String {
-    encode(&["components", "schemas", name])
+    let schemas = Pointer::root().child("components").child("schemas");
+    schemas.child(name).to_fragment()
 }
 
-pub fn encode<S: AsRef<str>>(segments: &[S]) -> String {
-    let mut fragment = String::from("#");
-    for segment in segments {
-        fragment.push('/');
-        for character in segment.as_ref().replace('~', "~0").replace('/', "~1").chars() {
-            match character {
-                ' ' | '"' | '%' | '<' | '>' | '\\' | '^' | '`' | '{' | '|' | '}' | '#' => {
-                    let _ = write!(fragment, "%{:02X}", character as u32);
-                }
-                plain => fragment.push(plain),
-            }
-        }
+pub fn moved(at: &Pointer, from: &Pointer, to: &Pointer) -> Pointer {
+    if !at.starts_with(from) {
+        return at.clone();
     }
-    fragment
+    let inside = &at.segments()[from.segments().len()..];
+    inside.iter().fold(to.clone(), |at, segment| at.child(segment))
 }
 
 pub fn short_name(reference: &str) -> String {
@@ -35,12 +26,6 @@ pub fn short_name(reference: &str) -> String {
         let last = reference.rsplit('/').next().unwrap_or_default();
         if last.is_empty() { reference } else { last }.to_owned()
     })
-}
-
-fn decode(text: &str) -> Option<String> {
-    let pair = format!("name={}", text.replace('+', "%2B").replace('&', "%26"));
-    let (_, value) = form_urlencoded::parse(pair.as_bytes()).next()?;
-    Some(value.into_owned())
 }
 
 #[cfg(test)]
