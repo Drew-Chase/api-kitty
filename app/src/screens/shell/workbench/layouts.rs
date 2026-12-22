@@ -1,3 +1,5 @@
+use std::path::{Path, PathBuf};
+
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -11,16 +13,20 @@ const DEEPEST_SPLIT: usize = 8;
 #[derive(Serialize, Deserialize)]
 struct SavedLayout {
     version: u32,
+    spec: Option<PathBuf>,
     layout: Arrangement,
+}
+
+#[derive(Debug, PartialEq)]
+pub struct RestoredLayout {
+    pub spec: Option<PathBuf>,
+    pub layout: Arrangement,
 }
 
 pub fn default_layout(view: View) -> Arrangement {
     use PanelKind::*;
     match view {
-        View::Send => Arrangement::row([
-            (268., Arrangement::tabs([Explorer])),
-            (1108., send_area()),
-        ]),
+        View::Send => Arrangement::row([(268., Arrangement::tabs([Explorer])), (1108., send_area())]),
         View::Endpoints => Arrangement::row([
             (266., Arrangement::tabs([Explorer])),
             (643., Arrangement::tabs([EndpointEditor])),
@@ -31,10 +37,7 @@ pub fn default_layout(view: View) -> Arrangement {
             (684., Arrangement::tabs([Schema])),
             (440., Arrangement::tabs([Example])),
         ]),
-        View::Source => Arrangement::row([
-            (268., Arrangement::tabs([Explorer])),
-            (1108., source_area()),
-        ]),
+        View::Source => Arrangement::row([(268., Arrangement::tabs([Explorer])), (1108., source_area())]),
         View::Servers => Arrangement::row([
             (266., Arrangement::tabs([Explorer])),
             (576., Arrangement::tabs([Servers])),
@@ -57,42 +60,46 @@ fn send_area() -> Arrangement {
 
 fn source_area() -> Arrangement {
     use PanelKind::*;
-    let source_and_form = Arrangement::row([
-        (685., Arrangement::tabs([Source])),
-        (423., Arrangement::tabs([Form])),
-    ]);
-    Arrangement::column([
-        (637., source_and_form),
-        (187., Arrangement::tabs([Problems, History])),
-    ])
+    let source_and_form = Arrangement::row([(685., Arrangement::tabs([Source])), (423., Arrangement::tabs([Form]))]);
+    Arrangement::column([(637., source_and_form), (187., Arrangement::tabs([Problems, History]))])
 }
 
-pub fn write_layout(layout: Arrangement) -> Option<Value> {
+pub fn write_layout(spec: Option<&Path>, layout: Arrangement) -> Option<Value> {
     let saved = SavedLayout {
         version: VERSION,
-        layout: layout.with_requests_together()?,
+        spec: spec.map(Path::to_owned),
+        layout,
     };
     serde_json::to_value(saved).ok()
 }
 
-pub fn read_layout(view: View, saved: Value) -> Option<Arrangement> {
+pub fn read_layout(view: View, saved: Value) -> Option<RestoredLayout> {
     if saved.get("version")?.as_u64()? != u64::from(VERSION) {
         return None;
     }
     let saved: SavedLayout = serde_json::from_value(saved).ok()?;
-    fits(&saved.layout, view).then_some(saved.layout)
+    let SavedLayout { spec, layout, .. } = saved;
+    fits(&layout, view).then_some(RestoredLayout { spec, layout })
 }
 
 fn fits(layout: &Arrangement, view: View) -> bool {
-    let found = kinds(layout);
+    if !is_well_formed(layout, 0) || has_repeated_slot(layout) {
+        return false;
+    }
+    let Some(together) = layout.clone().with_requests_together() else {
+        return false;
+    };
+    let found = kinds(&together);
     let expected = kinds(&default_layout(view));
     let belongs = |kind: &PanelKind| kind.can_hide() || expected.contains(kind);
     let has_required = expected.iter().all(|kind| kind.can_hide() || found.contains(kind));
-    let is_repeated = |(index, kind): (usize, &PanelKind)| found[..index].contains(kind);
-    has_required
-        && found.iter().all(belongs)
-        && !found.iter().enumerate().any(is_repeated)
-        && is_well_formed(layout, 0)
+    has_required && found.iter().all(belongs)
+}
+
+fn has_repeated_slot(layout: &Arrangement) -> bool {
+    let slots: Vec<_> = layout.slots().collect();
+    let mut positions = slots.iter().enumerate();
+    positions.any(|(index, slot)| slots[..index].contains(slot))
 }
 
 fn kinds(layout: &Arrangement) -> Vec<PanelKind> {

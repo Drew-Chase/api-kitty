@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::time::Duration;
 
 use gpui_kit::{
-    AppContext, Axis, Context, Entity, Subscription, Task, Window,
+    AppContext, Axis, Context, Entity, IsZero, Subscription, Task, Window,
     base::dock::{DockArea, DockEvent, DockLayout, DockPlacement, PaneNode, PaneRef, PanelId, PanelState},
     px,
 };
@@ -32,7 +32,11 @@ impl Workbench {
         if self.stages.contains_key(&view) {
             return;
         }
-        let arrangement = layouts.remove(&view).unwrap_or_else(|| default_layout(view));
+        let arrangement = match layouts.remove(&view) {
+            Some(restored) => self.reopen_requests(view, restored, cx),
+            None => default_layout(view),
+        };
+        let arrangement = self.arrangement_with_requests(arrangement, cx);
         let layout = self.dock_layout(&arrangement, window, cx);
         let area = dock_area(view.name(), None, window, cx);
         area.update(cx, |area, cx| {
@@ -64,7 +68,9 @@ impl Workbench {
         cx: &mut Context<Self>,
     ) {
         let layout = self.dock_layout(&arrangement, window, cx);
-        let Some(stage) = self.stages.get_mut(&view) else { return };
+        let Some(stage) = self.stages.get_mut(&view) else {
+            return;
+        };
         stage.arrangement = arrangement;
         stage.area.update(cx, |area, cx| {
             area.set_zoomed_out(window, cx);
@@ -121,12 +127,21 @@ impl Workbench {
 
     fn save_stage(&mut self, view: View, cx: &mut Context<Self>) {
         let captured = self.capture(view, cx);
-        let Some(stage) = self.stages.get_mut(&view) else { return };
+        let spec = self
+            .document
+            .as_ref()
+            .map(|document| document.read(cx).path().map(ToOwned::to_owned));
+        let Some(stage) = self.stages.get_mut(&view) else {
+            return;
+        };
         if let Some(finished) = stage.saving.take() {
             finished.detach();
         }
         let was_drawn = !stage.area.read(cx).bounds().size.is_zero();
-        let Some(layout) = captured.filter(|_| was_drawn).and_then(write_layout) else {
+        let (Some(spec), Some(captured)) = (spec, captured.filter(|_| was_drawn)) else {
+            return;
+        };
+        let Some(layout) = write_layout(spec.as_deref(), captured) else {
             return;
         };
         if stage.saved.as_ref() == Some(&layout) {

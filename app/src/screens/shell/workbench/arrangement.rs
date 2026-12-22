@@ -23,7 +23,7 @@ pub enum Side {
 #[serde(rename_all = "snake_case")]
 pub enum Slot {
     Panel(PanelKind),
-    #[serde(skip)]
+    #[serde(with = "operation")]
     Request(OperationKey),
 }
 
@@ -40,7 +40,29 @@ pub enum Arrangement {
     Tabs { slots: Vec<Slot>, active: usize },
 }
 
+mod operation {
+    use serde::{Deserialize, Deserializer, Serializer, de::Error};
+
+    use crate::state::OperationKey;
+
+    pub fn serialize<S: Serializer>(key: &OperationKey, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_str(key)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<OperationKey, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        text.parse().map_err(|_| D::Error::custom("this is not an operation"))
+    }
+}
+
 impl Slot {
+    pub fn request(&self) -> Option<&OperationKey> {
+        match self {
+            Self::Request(key) => Some(key),
+            Self::Panel(_) => None,
+        }
+    }
+
     fn is_for_requests(&self) -> bool {
         matches!(self, Self::Request(_) | Self::Panel(PanelKind::Requests))
     }

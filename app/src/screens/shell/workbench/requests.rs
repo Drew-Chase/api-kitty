@@ -1,9 +1,12 @@
+use std::path::Path;
+
 use gpui_kit::{
-    Context, Entity, EntityId, Focusable, Window,
+    Context, Entity, EntityId, Window,
     base::dock::{DockArea, DockPlacement, InsertTarget, NodeId, PaneNode, PaneRef, PanelId},
 };
 
 use super::arrangement::{Arrangement, Slot};
+use super::layouts::{RestoredLayout, default_layout};
 use super::panels::{PanelHandle, request_panel};
 use super::{PanelKind, Workbench};
 use crate::state::{OpenDocument, OperationKey, View};
@@ -20,12 +23,7 @@ struct Place {
 }
 
 impl Workbench {
-    pub(super) fn panel_in(
-        &mut self,
-        slot: &Slot,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Option<PanelHandle> {
+    pub(super) fn panel_in(&mut self, slot: &Slot, window: &mut Window, cx: &mut Context<Self>) -> Option<PanelHandle> {
         match slot {
             Slot::Panel(kind) => Some(self.panel(*kind, window, cx)),
             Slot::Request(key) => self.request_tab(key, window, cx),
@@ -53,12 +51,7 @@ impl Workbench {
         Some(tab.panel.clone())
     }
 
-    fn request_tab(
-        &mut self,
-        key: &OperationKey,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Option<PanelHandle> {
+    fn request_tab(&mut self, key: &OperationKey, window: &mut Window, cx: &mut Context<Self>) -> Option<PanelHandle> {
         if let Some(panel) = self.existing_tab(key) {
             return Some(panel);
         }
@@ -73,14 +66,17 @@ impl Workbench {
     }
 
     pub(super) fn sync_requests(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let (Some(document), Some(stage)) = (self.document.clone(), self.stages.get(&View::Send)) else {
+        let Some(stage) = self.stages.get(&View::Send) else {
             return;
         };
         let area = stage.area.clone();
-        let wanted = document.read(cx).open_operations().to_vec();
-        let active = document.read(cx).active_operation().cloned();
+        let document = self.document.as_ref().map(|document| document.read(cx));
+        let wanted = document.map_or(Vec::new(), |document| document.open_operations().to_vec());
+        let active = document.and_then(|document| document.active_operation().cloned());
         for key in &wanted {
-            let Some(panel) = self.request_tab(key, window, cx) else { continue };
+            let Some(panel) = self.request_tab(key, window, cx) else {
+                continue;
+            };
             if area.read(cx).panel(panel.id).is_none() {
                 let place = self.request_place(&area, cx);
                 put(&area, &panel, place, Some(key) == active.as_ref(), window, cx);
@@ -96,27 +92,36 @@ impl Workbench {
         if !wanted.is_empty() && is_home_shown {
             area.update(cx, |area, cx| home.remove_from(area, window, cx));
         }
-        self.remove_other_requests(&document, &wanted, &area, window, cx);
+        self.remove_other_requests(&wanted, &area, window, cx);
     }
 
     fn remove_other_requests(
         &mut self,
-        document: &Entity<OpenDocument>,
         wanted: &[OperationKey],
         area: &Entity<DockArea>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let document = document.entity_id();
-        let is_wanted = |tab: &RequestTab| tab.document == document && wanted.contains(&tab.key);
+        let shown = self.document.as_ref().map(Entity::entity_id);
+        let is_wanted = |tab: &RequestTab| Some(tab.document) == shown && wanted.contains(&tab.key);
         for tab in self.requests.iter().filter(|tab| !is_wanted(tab)) {
             area.update(cx, |area, cx| tab.panel.remove_from(area, window, cx));
         }
-        self.requests.retain(|tab| tab.document != document || is_wanted(tab));
+        let open: Vec<_> = self
+            .state
+            .workspace
+            .read(cx)
+            .documents()
+            .map(Entity::entity_id)
+            .collect();
+        self.requests
+            .retain(|tab| is_wanted(tab) || (Some(tab.document) != shown && open.contains(&tab.document)));
     }
 
     pub(super) fn show_active_request(&self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(stage) = self.stages.get(&View::Send) else { return };
+        let Some(stage) = self.stages.get(&View::Send) else {
+            return;
+        };
         let active = self
             .document
             .as_ref()
@@ -142,7 +147,9 @@ impl Workbench {
         let place = place_of(area.read(cx), old.id);
         let had_focus = old.view.focus_handle(cx).contains_focused(window, cx);
         let was_shown = stage.arrangement.shows(&Slot::Request(from.clone()));
-        let Some(new) = self.request_tab(to, window, cx) else { return };
+        let Some(new) = self.request_tab(to, window, cx) else {
+            return;
+        };
         put(&area, &new, place, was_shown, window, cx);
         if had_focus {
             new.view.focus_handle(cx).focus(window, cx);
@@ -198,7 +205,9 @@ impl Workbench {
     }
 
     fn bring_back_request_home(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(stage) = self.stages.get(&View::Send) else { return };
+        let Some(stage) = self.stages.get(&View::Send) else {
+            return;
+        };
         let before = stage.arrangement.clone();
         if let Some(arrangement) = before.with_requests_together() {
             self.rebuild(View::Send, arrangement, window, cx);
@@ -213,10 +222,7 @@ impl Workbench {
             return None;
         }
         let is_new = |slot: &&Slot| !before.shows(slot);
-        now.shown().filter(is_new).find_map(|slot| match slot {
-            Slot::Request(key) => Some(key.clone()),
-            Slot::Panel(_) => None,
-        })
+        now.shown().filter(is_new).find_map(Slot::request).cloned()
     }
 
     pub(super) fn panel_focused(&mut self, panel: PanelId, cx: &mut Context<Self>) {
@@ -225,15 +231,48 @@ impl Workbench {
         let Some(document) = self.document.clone() else { return };
         let mut tabs = self.requests.iter();
         let tab = tabs.find(|tab| tab.panel.id == panel && tab.document == document.entity_id());
-        let Some(key) = tab.map(|tab| tab.key.clone()) else { return };
+        let Some(key) = tab.map(|tab| tab.key.clone()) else {
+            return;
+        };
         self.last_request = Some(panel);
         if document.read(cx).open_operations().contains(&key) {
             document.update(cx, |document, cx| document.open_operation(key, cx));
         }
     }
 
-    pub(super) fn forget_document(&mut self, document: EntityId) {
-        self.requests.retain(|tab| tab.document != document);
+    pub(super) fn forget_document(&mut self, closed: EntityId) {
+        let is_shown = self.document.as_ref().map(Entity::entity_id) == Some(closed);
+        if !is_shown {
+            self.requests.retain(|tab| tab.document != closed);
+        }
+    }
+
+    pub(super) fn reopen_requests(&self, view: View, restored: RestoredLayout, cx: &mut Context<Self>) -> Arrangement {
+        let RestoredLayout { spec, layout } = restored;
+        let known = self.known_requests(spec.as_deref(), &layout, cx);
+        let (Some(document), false) = (&self.document, known.is_empty()) else {
+            let together = layout.with_requests_together();
+            return together.unwrap_or_else(|| default_layout(view));
+        };
+        let shown = layout.shown().filter_map(Slot::request).find(|key| known.contains(key));
+        for key in known.iter().chain(shown) {
+            document.update(cx, |document, cx| document.open_operation(key.clone(), cx));
+        }
+        let is_known = |slot: &Slot| slot.request().is_none_or(|key| known.contains(key));
+        layout.keep(&is_known).unwrap_or_else(|| default_layout(view))
+    }
+
+    fn known_requests(&self, spec: Option<&Path>, layout: &Arrangement, cx: &Context<Self>) -> Vec<OperationKey> {
+        let Some(document) = &self.document else {
+            return Vec::new();
+        };
+        let document = document.read(cx);
+        if spec.is_none() || document.path() != spec || !document.open_operations().is_empty() {
+            return Vec::new();
+        }
+        let outline = document.outline();
+        let saved = layout.slots().filter_map(Slot::request);
+        saved.filter(|key| outline.operation(key).is_some()).cloned().collect()
     }
 
     pub(super) fn arrangement_with_requests(&self, layout: Arrangement, cx: &Context<Self>) -> Arrangement {

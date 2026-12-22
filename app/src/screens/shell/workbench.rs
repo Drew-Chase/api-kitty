@@ -14,9 +14,9 @@ use gpui_kit::{
 };
 use kitten_ui::dock::{WindowEdge, dock_to_edge};
 
-use crate::state::{AppState, ChangeOrigin, DocumentEvent, OpenDocument, View, WorkspaceEvent};
-use arrangement::{Arrangement, Slot};
-use layouts::{default_layout, read_layout, with_panel};
+use crate::state::{AppState, ChangeOrigin, DocumentEvent, OpenDocument, View, Workspace, WorkspaceEvent};
+use arrangement::Slot;
+use layouts::{RestoredLayout, default_layout, read_layout, with_panel};
 use panels::PanelHandle;
 use requests::RequestTab;
 use stage::Stage;
@@ -31,7 +31,7 @@ pub struct Workbench {
     document_events: Option<Subscription>,
     panels: HashMap<PanelKind, PanelHandle>,
     requests: Vec<RequestTab>,
-    layouts: Option<HashMap<View, Arrangement>>,
+    layouts: Option<HashMap<View, RestoredLayout>>,
     stages: HashMap<View, Stage>,
     focused: Option<PanelId>,
     last_request: Option<PanelId>,
@@ -58,6 +58,7 @@ impl Workbench {
             _subscriptions: subscriptions,
         };
         workbench.panel(PanelKind::Source, window, cx);
+        workbench.panel(PanelKind::Form, window, cx);
         workbench.load_layouts(window, cx);
         workbench.follow_document(window, cx);
         workbench
@@ -86,14 +87,14 @@ impl Workbench {
     fn show_stage(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.document.is_some() {
             self.build_stage(self.view, window, cx);
-            self.sync_requests(window, cx);
         }
+        self.sync_requests(window, cx);
         cx.notify();
     }
 
     fn on_workspace_event(
         &mut self,
-        _: &Entity<crate::state::Workspace>,
+        _: &Entity<Workspace>,
         event: &WorkspaceEvent,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -134,6 +135,10 @@ impl Workbench {
                 self.show_active_request(window, cx);
                 self.redraw_tabs(cx);
             }
+            DocumentEvent::Reveal(_) => {
+                let workspace = self.state.workspace.clone();
+                workspace.update(cx, |workspace, cx| workspace.show_view(View::Source, cx));
+            }
             DocumentEvent::Changed(_) | DocumentEvent::StatusChanged | DocumentEvent::Saved => self.redraw_tabs(cx),
             _ => {}
         }
@@ -166,7 +171,9 @@ impl Workbench {
 
     fn show_panel(&mut self, kind: PanelKind, window: &mut Window, cx: &mut Context<Self>) {
         let panel = self.panel(kind, window, cx);
-        let Some(stage) = self.stages.get(&self.view) else { return };
+        let Some(stage) = self.stages.get(&self.view) else {
+            return;
+        };
         stage
             .area
             .update(cx, |area, cx| area.select_panel(panel.id, window, cx));
