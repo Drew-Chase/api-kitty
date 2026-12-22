@@ -1,0 +1,500 @@
+openapi: 3.0.3
+info:
+  title: Whisker Cafe
+  description: Book time with the cats at Whisker Cafe, and look after the cats and their treats.
+  version: 2.4.0
+  contact:
+    name: Whisker Cafe API team
+    email: api@whisker-cafe.example
+
+servers:
+  # Local development server, started with the cafe's docker compose file
+  - url: http://localhost:8080
+    description: Local
+  # Staging copy of the cafe, used before each release
+  - url: https://staging.whisker-cafe.example
+    description: Staging
+
+tags:
+  - name: cats
+    description: The cats who live at the cafe
+  - name: visits
+    description: Booking time with a cat
+  - name: treats
+    description: Treats for sale
+
+paths:
+  /cats:
+    get:
+      tags: [cats]
+      operationId: listCats
+      summary: List cats
+      responses:
+        '200':
+          description: The cats at the cafe
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Cat'
+              examples:
+                resident:
+                  summary: Two resident cats
+                  value:
+                    - id: cat_mochi
+                      name: Mochi
+                      mood: playful
+                    - id: cat_biscuit
+                      name: Biscuit
+                      mood: napping
+    post:
+      tags: [cats]
+      operationId: createCat
+      summary: Add a cat
+      security:
+        - cafeToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CatInput'
+            examples:
+              newCat:
+                value:
+                  name: Pepper
+                  mood: curious
+      responses:
+        '201':
+          description: Cat added
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cat'
+        '400':
+          description: The cat details are not valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+
+  /cats/{catId}:
+    parameters:
+      - $ref: '#/components/parameters/CatId'
+    get:
+      tags: [cats]
+      operationId: getCat
+      summary: Get a cat
+      responses:
+        '200':
+          description: The cat
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cat'
+        '404':
+          description: No cat with that id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    patch:
+      tags: [cats]
+      operationId: updateCat
+      summary: Change a cat
+      security:
+        - cafeToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CatInput'
+      responses:
+        '200':
+          description: Cat updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cat'
+        '404':
+          description: No cat with that id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    delete:
+      tags: [cats]
+      operationId: removeCat
+      summary: Remove a cat
+      security:
+        - cafeToken: []
+      responses:
+        '204':
+          description: Cat removed
+        '404':
+          description: No cat with that id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+
+  /visits:
+    get:
+      tags: [visits]
+      operationId: listVisits
+      summary: List visits
+      parameters:
+        - name: status
+          in: query
+          description: Only show visits with this status
+          required: false
+          schema:
+            type: string
+            enum: [pending, confirmed, cancelled]
+      responses:
+        '200':
+          description: The visits
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Visit'
+    post:
+      tags: [visits]
+      operationId: bookVisit
+      summary: Book a visit
+      security:
+        - cafeToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VisitInput'
+            examples:
+              weekendVisit:
+                summary: A first visit on a weekend
+                value:
+                  catId: cat_mochi
+                  guestName: Robin
+                  startsAt: '2027-01-09T14:00:00Z'
+                  durationMinutes: 45
+                  treats: [salmon-bites]
+                  firstVisit: true
+      responses:
+        '201':
+          description: Visit booked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Visit'
+              examples:
+                confirmed:
+                  summary: A confirmed visit
+                  value:
+                    id: visit_8f21
+                    status: confirmed
+                    cat:
+                      id: cat_mochi
+                      name: Mochi
+                      mood: playful
+                    guestName: Robin
+                    startsAt: '2027-01-09T14:00:00Z'
+                    durationMinutes: 45
+                    treats: [salmon-bites]
+                    firstVisit: true
+                    totalCents: 1800
+        '400':
+          description: The booking details are not valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: That cat is napping
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              examples:
+                napping:
+                  value:
+                    code: cat_unavailable
+                    message: Mochi is napping until 15:00
+                    retryAfter: '2027-01-09T15:00:00Z'
+
+  # Moving a visit keeps the same id
+  /visits/{visitId}:
+    parameters:
+      - $ref: '#/components/parameters/VisitId'
+    put:
+      tags: [visits]
+      operationId: moveVisit
+      summary: Move a visit
+      description: Changes the time of a visit and keeps the same id.
+      security:
+        - cafeToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VisitInput'
+      responses:
+        '200':
+          description: Visit moved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Visit'
+        '404':
+          description: No visit with that id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: That cat is napping at the new time
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    delete:
+      tags: [visits]
+      operationId: cancelVisit
+      summary: Cancel a visit
+      security:
+        - cafeToken: []
+      responses:
+        '204':
+          description: Visit cancelled
+        '404':
+          description: No visit with that id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+
+  /treats:
+    get:
+      tags: [treats]
+      operationId: listTreats
+      summary: List treats
+      responses:
+        '200':
+          description: The treats on sale
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Treat'
+
+  /treats/orders:
+    post:
+      tags: [treats]
+      operationId: orderTreats
+      summary: Order treats
+      security:
+        - cafeToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [treatIds]
+              properties:
+                treatIds:
+                  type: array
+                  minItems: 1
+                  maxItems: 10
+                  items:
+                    type: string
+            examples:
+              twoTreats:
+                value:
+                  treatIds: [salmon-bites, catnip-cookie]
+      responses:
+        '201':
+          description: Order placed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [orderId, totalCents]
+                properties:
+                  orderId:
+                    type: string
+                    example: order_3c09
+                  totalCents:
+                    type: integer
+                    minimum: 0
+                    example: 650
+        '400':
+          description: The order is not valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+
+components:
+  securitySchemes:
+    cafeToken:
+      type: http
+      scheme: bearer
+      bearerFormat: opaque
+
+  parameters:
+    CatId:
+      name: catId
+      in: path
+      required: true
+      description: The cat's id
+      schema:
+        type: string
+        pattern: '^cat_[a-z]+$'
+        example: cat_mochi
+    VisitId:
+      name: visitId
+      in: path
+      required: true
+      description: The visit's id
+      schema:
+        type: string
+        pattern: '^visit_[0-9a-f]+$'
+        example: visit_8f21
+
+  schemas:
+    Mood:
+      type: string
+      enum: [playful, curious, sleepy, napping]
+
+    Cat:
+      type: object
+      required: [id, name, mood]
+      properties:
+        id:
+          type: string
+          readOnly: true
+          pattern: '^cat_[a-z]+$'
+          example: cat_mochi
+        name:
+          type: string
+          minLength: 1
+          maxLength: 40
+          example: Mochi
+        mood:
+          $ref: '#/components/schemas/Mood'
+
+    CatInput:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 40
+        mood:
+          $ref: '#/components/schemas/Mood'
+
+    Visit:
+      type: object
+      required: [id, status, cat, guestName, startsAt, durationMinutes, firstVisit, totalCents]
+      properties:
+        id:
+          type: string
+          readOnly: true
+          pattern: '^visit_[0-9a-f]+$'
+        status:
+          type: string
+          description: Read only. Set by the cafe when the booking changes.
+          enum: [pending, confirmed, cancelled]
+        cat:
+          $ref: '#/components/schemas/Cat'
+        guestName:
+          type: string
+          minLength: 1
+          maxLength: 80
+        startsAt:
+          type: string
+          format: date-time
+          description: Must be during opening hours
+        durationMinutes:
+          type: integer
+          minimum: 15
+          maximum: 120
+          default: 30
+        treats:
+          type: array
+          maxItems: 5
+          items:
+            type: string
+        firstVisit:
+          type: boolean
+          default: false
+        totalCents:
+          type: integer
+          readOnly: true
+          minimum: 0
+
+    VisitInput:
+      type: object
+      required: [catId, guestName, startsAt]
+      properties:
+        catId:
+          type: string
+          pattern: '^cat_[a-z]+$'
+          example: cat_mochi
+        guestName:
+          type: string
+          minLength: 1
+          maxLength: 80
+        startsAt:
+          type: string
+          format: date-time
+        durationMinutes:
+          type: integer
+          minimum: 15
+          maximum: 120
+          default: 30
+        treats:
+          type: array
+          maxItems: 5
+          items:
+            type: string
+        firstVisit:
+          type: boolean
+          default: false
+
+    Treat:
+      type: object
+      required: [id, name, priceCents]
+      properties:
+        id:
+          type: string
+          example: salmon-bites
+        name:
+          type: string
+          example: Salmon bites
+        priceCents:
+          type: integer
+          minimum: 0
+          example: 450
+
+    Problem:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          example: cat_unavailable
+        message:
+          type: string
+          example: Mochi is napping until 15:00
+        retryAfter:
+          type: string
+          format: date-time
