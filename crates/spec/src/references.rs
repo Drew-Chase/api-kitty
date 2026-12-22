@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use serde_json::{Map, Value};
 
@@ -199,6 +199,21 @@ impl Document {
             .filter(points_here)
             .map(|reference| reference.holder)
             .collect()
+    }
+
+    pub fn schema_uses(&self) -> HashMap<String, usize> {
+        let mut uses = HashMap::new();
+        for reference in collect(self.value()) {
+            let target = reference.target();
+            let Some([components, group, name, ..]) = target.as_ref().map(Pointer::segments) else {
+                continue;
+            };
+            let is_schema = components == "components" && group == "schemas";
+            if is_schema && !reference.holder.starts_with(&schema_pointer(name)) {
+                *uses.entry(name.clone()).or_insert(0) += 1;
+            }
+        }
+        uses
     }
 
     fn security_usages(&self, name: &str) -> Vec<Pointer> {

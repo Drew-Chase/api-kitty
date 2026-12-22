@@ -29,7 +29,7 @@ schema itself, and an example of it.
   `x-` fields always stay.
 - **Links are shown but never followed inside the rows.** The rows end at a `$ref`, so a
   circular schema can't loop.
-- **Only the selected schema shows its number of uses.** Counting reads the whole spec once per
-  schema, which is too slow to do for every schema in a large one.
+- **Uses are counted in the background, after a short pause.** One pass over the spec counts
+  them for every schema. The places are listed only for the selected one.
 - **The dialogs focus the list before they open**, because a dialog gives the focus back to
   whatever had it. After adding a property the keyboard then continues on its row.

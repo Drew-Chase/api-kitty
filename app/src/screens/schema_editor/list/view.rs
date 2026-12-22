@@ -49,8 +49,8 @@ impl SchemaListPanel {
     fn row(&self, row: usize, cx: &Context<Self>) -> AnyElement {
         let name = self.name_at(row).unwrap_or_default();
         let is_selected = self.selected(cx) == Some(name);
-        let uses = is_selected.then(|| self.usages.read(cx).of(name)).flatten();
-        let uses = uses.map(|found| note(count_uses(found.len())).color(cx.colors().muted));
+        let uses = self.usages.read(cx).count(name);
+        let uses = uses.map(|count| note(count_uses(count)).color(cx.colors().muted));
         let item = Row::tree(("schema", row), 0)
             .accessible_label(SharedString::from(clip(name)))
             .selected(is_selected)

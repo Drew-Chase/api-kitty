@@ -1,7 +1,6 @@
 mod fuzzy;
 mod items;
 mod search;
-mod uses;
 
 use gpui_kit::component::input::{Enter, Escape, InputEvent, InputState, MoveDown, MoveUp};
 use gpui_kit::{
@@ -229,7 +228,7 @@ fn build_items(state: &AppState, commands: &[Command], cx: &App) -> Vec<Item> {
     if let Some(document) = state.active_document(cx) {
         let document = document.read(cx);
         items.extend(items::endpoint_items(document.outline()));
-        let uses = uses::count_uses(document.spec().value());
+        let uses = document.spec().schema_uses();
         items.extend(items::schema_items(document.outline(), &uses));
     }
     items.extend(items::command_items(commands));

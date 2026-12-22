@@ -1,7 +1,7 @@
 use serde_json::json;
 
 use super::{collect, resolve};
-use crate::whisker_cafe::{at, yaml};
+use crate::whisker_cafe::{at, json as cafe_json, yaml};
 
 #[test]
 fn pointers_lead_through_references() {
@@ -55,4 +55,19 @@ fn usages_cover_schemas_and_security_schemes() {
     let staff = document.usages_of(&at("/components/securitySchemes/staffKey"));
     assert_eq!(staff, [at("/paths/~1cats/post/security/0")]);
     assert_eq!(document.usages_of(&at("/components/responses/NotFound")).len(), 3);
+}
+
+#[test]
+fn every_schema_use_is_counted_in_one_pass() {
+    for document in [yaml(), cafe_json()] {
+        let uses = document.schema_uses();
+        let schemas = document.value()["components"]["schemas"].as_object().unwrap();
+        for name in schemas.keys() {
+            let schema = at("/components/schemas").child(name);
+            let usages = document.usages_of(&schema);
+            let elsewhere = usages.iter().filter(|usage| !usage.starts_with(&schema)).count();
+            assert_eq!(uses.get(name).copied().unwrap_or(0), elsewhere, "{name}");
+        }
+        assert!(uses.values().any(|count| *count > 1));
+    }
 }

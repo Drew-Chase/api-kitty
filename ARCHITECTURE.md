@@ -92,6 +92,7 @@ impl Document {
     pub fn schemas(&self) -> Vec<NamedSchema>;
     pub fn security_schemes(&self) -> Vec<SecurityScheme>;
     pub fn usages_of(&self, at: &Pointer) -> Vec<Pointer>;
+    pub fn schema_uses(&self) -> HashMap<String, usize>;
     pub fn problems(&self) -> Vec<Problem>;
     pub fn rename_schema(&mut self, from: &str, to: &str) -> Result<(), SpecError>;
     pub fn add_operation(&mut self, path: &str, method: Method) -> Result<Pointer, SpecError>;
@@ -124,7 +125,7 @@ What the app must do:
 - When `save` returns `ChangedOnDisk`, offer to reload or to `overwrite`.
 - Treat pointers in `Operation`, `Parameter` and `Response` as resolved: editing a shared parameter edits the component. Say so in the form.
 - Debounce `set_text`. Each call reads the whole file again and is one undo step.
-- Compute `problems` off the UI thread, and call `usages_of` for one schema at a time, not for a whole list on every redraw.
+- Compute `problems` off the UI thread, and call `usages_of` for one schema at a time. `schema_uses` counts every schema's uses in one pass, but don't call it on every redraw.
 - Append to a list with the `/-` segment.
 
 ### kitten_contract

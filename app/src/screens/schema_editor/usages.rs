@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -21,6 +22,7 @@ pub struct SchemaUsages {
     document: Option<Entity<OpenDocument>>,
     schema: Option<String>,
     found: Option<Arc<[Usage]>>,
+    counts: Option<HashMap<String, usize>>,
     search: Option<Task<()>>,
     document_events: Option<Subscription>,
     _workspace_events: Subscription,
@@ -47,6 +49,7 @@ impl SchemaUsages {
             document: None,
             schema: None,
             found: None,
+            counts: None,
             search: None,
             document_events: None,
             _workspace_events: workspace_events,
@@ -59,8 +62,14 @@ impl SchemaUsages {
         self.found.as_ref().filter(|_| self.schema.as_deref() == Some(schema))
     }
 
+    pub fn count(&self, schema: &str) -> Option<usize> {
+        let counts = self.counts.as_ref()?;
+        Some(counts.get(schema).copied().unwrap_or(0))
+    }
+
     fn follow_document(&mut self, cx: &mut Context<Self>) {
         self.document = self.state.active_document(cx);
+        self.counts = None;
         self.document_events = self.document.as_ref().map(|document| {
             cx.subscribe(document, |usages, _, event, cx| match event {
                 DocumentEvent::SchemaSelected => usages.start_over(cx),
@@ -80,7 +89,8 @@ impl SchemaUsages {
     fn search(&mut self, delay: Duration, cx: &mut Context<Self>) {
         let document = self.document.as_ref().map(|document| document.read(cx));
         self.schema = document.and_then(|document| document.selected_schema().map(str::to_owned));
-        let (Some(document), Some(schema)) = (document, self.schema.clone()) else {
+        let schema = self.schema.clone();
+        let Some(document) = document else {
             self.search = None;
             return;
         };
@@ -90,10 +100,14 @@ impl SchemaUsages {
             if !delay.is_zero() {
                 timer.await;
             }
-            let search = cx.background_spawn(async move { find_usages(&snapshot, &schema) });
-            let found = search.await;
+            let search = cx.background_spawn(async move {
+                let found = schema.map(|schema| find_usages(&snapshot, &schema));
+                (found, snapshot.document.schema_uses())
+            });
+            let (found, counts) = search.await;
             let _ = usages.update(cx, |usages, cx| {
-                usages.found = Some(found);
+                usages.found = found;
+                usages.counts = Some(counts);
                 cx.notify();
             });
         }));

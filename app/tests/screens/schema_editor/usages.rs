@@ -32,12 +32,13 @@ fn a_schema_does_not_count_its_own_links() {
 }
 
 #[gpui_kit::test]
-fn only_the_selected_schema_is_searched(cx: &mut TestAppContext) {
+fn every_schema_is_counted_and_the_selected_one_is_searched(cx: &mut TestAppContext) {
     let app = TestApp::start(cx);
     let document = app.open_text(SPEC, cx);
     let usages = cx.update(|cx| SchemaUsages::shared(&app.state, cx));
     cx.run_until_parked();
     assert!(usages.read_with(cx, |usages, _| usages.of("Cat").is_none()));
+    assert_eq!(usages.read_with(cx, |usages, _| usages.count("Cat")), Some(2));
     document.update(cx, |document, cx| document.select_schema(Some("Cat".to_owned()), cx));
     cx.run_until_parked();
     let places: Vec<_> = usages.read_with(cx, |usages, _| {
@@ -65,4 +66,5 @@ fn the_search_follows_edits_after_a_pause(cx: &mut TestAppContext) {
     document.update(cx, |document, cx| document.remove(link, cx));
     wait(Duration::from_millis(300), cx);
     assert!(usages.read_with(cx, |usages, _| usages.of("Node").unwrap().is_empty()));
+    assert_eq!(usages.read_with(cx, |usages, _| usages.count("Node")), Some(0));
 }
