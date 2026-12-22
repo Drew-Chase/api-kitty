@@ -1,8 +1,8 @@
 use std::rc::Rc;
 
 use gpui_kit::{
-    AnyElement, App, ClickEvent, Div, ElementId, IntoElement, ParentElement, RenderOnce, SharedString, Styled, Window,
-    div, px,
+    AnyElement, App, ClickEvent, Div, ElementId, InteractiveElement, IntoElement, ParentElement, RenderOnce,
+    SharedString, Styled, Window, WindowControlArea, div, px,
 };
 
 use crate::{
@@ -163,7 +163,8 @@ impl RenderOnce for WindowButtons {
                 Rc::new(|_, window, _| window.minimize_window()),
                 window,
                 cx,
-            ),
+            )
+            .window_control_area(WindowControlArea::Min),
             window_button(
                 "maximize",
                 "Maximize",
@@ -171,7 +172,8 @@ impl RenderOnce for WindowButtons {
                 Rc::new(|_, window, _| window.zoom_window()),
                 window,
                 cx,
-            ),
+            )
+            .window_control_area(WindowControlArea::Max),
             window_button(
                 "close-window",
                 "Close",
@@ -179,7 +181,8 @@ impl RenderOnce for WindowButtons {
                 self.on_close,
                 window,
                 cx,
-            ),
+            )
+            .window_control_area(WindowControlArea::Close),
         ];
         div().flex().flex_none().children(buttons)
     }
@@ -192,7 +195,7 @@ fn window_button(
     on_click: Handler<ClickEvent>,
     window: &mut Window,
     cx: &mut App,
-) -> impl IntoElement + use<> {
+) -> impl InteractiveElement + IntoElement + use<> {
     FlatButton {
         id: id.into(),
         label: label.into(),

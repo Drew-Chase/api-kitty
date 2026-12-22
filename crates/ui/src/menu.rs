@@ -22,7 +22,7 @@ use crate::{
 const ITEM_HEIGHT: f32 = 28.;
 const MIN_WIDTH: f32 = 160.;
 const MAX_WIDTH: f32 = 480.;
-const MAX_HEIGHT: f32 = 360.;
+const MAX_HEIGHT: f32 = 480.;
 const GAP: Pixels = px(4.);
 
 pub struct MenuItem {
