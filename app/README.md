@@ -47,8 +47,8 @@ Constructors take `(state: AppState, window, cx)`, with three exceptions:
 - `UnsavedChangesDialog::new(state, documents, window, cx)`
 - `SaveConflictDialog::new(state, document, window, cx)`
 
-Panels need gpui-base's `Panel` and `PanelFace`, as described in `crates/ui/README.md`. Register each one with
-`dock::register_face` in `startup.rs`, after `kitten_ui::init`.
+Every panel implements gpui-base's `Panel` and `PanelFace`, as described in `crates/ui/README.md`, and is registered in
+`src/screens.rs`. Keep each `panel_name`, because saved layouts store it.
 
 The shell shown now is a placeholder: it draws the welcome placeholder and nothing else. The real shell must:
 
@@ -151,10 +151,10 @@ One per open spec.
 | Method | |
 |---|---|
 | `set(pointer, value)`, `remove(pointer)` | One value |
-| `edit(closure)` | Anything on `Document`. All of it applies, or none |
+| `edit(closure)` | Anything on `Document`. All of it applies as one undo step, or none |
 | `try_edit(closure)` | The same, with a `Task<Result<T, EditError>>` for forms that show the error beside a field |
 | `move_operation(&key, path, method)` | Changes a path or method and keeps the open request |
-| `apply_fix(fix)`, `undo()`, `redo()` | |
+| `apply_fix(fix)`, `undo()`, `redo()` | `spec().can_undo()` and `can_redo()` say whether to grey them out |
 | `type_source(text)` | The source view's text. Applied 300 ms after the last keystroke |
 | `save_response_as_example(&key, name)` | `Task<Result<SavedExample, ExampleError>>` |
 | `overwrite()`, `reload()` | Answers to a save conflict |
@@ -279,6 +279,11 @@ On macOS, Ctrl is Cmd except in Shift+Esc. A view that handles an action with `.
   path.
 - Quitting waits at most 200 ms for writes to finish. That is GPUI's limit.
 - An edit copies the document, so very large specs take longer to edit, though not on the UI thread.
+
+## Trying the app without your own data
+
+`API_KITTEN_DATA_DIR` moves settings, drafts and history to another folder. `API_KITTEN_SECRETS=session` keeps the app
+away from the system's keychain, and secrets then last until it closes. Set both when testing.
 
 ## Logs
 

@@ -71,6 +71,9 @@ impl Document {
     pub fn reload(&mut self) -> Result<(), SpecError>;
     pub fn undo(&mut self) -> bool;
     pub fn redo(&mut self) -> bool;
+    pub fn can_undo(&self) -> bool;
+    pub fn can_redo(&self) -> bool;
+    pub fn as_one_step<T, E>(&mut self, change: impl FnOnce(&mut Self) -> Result<T, E>) -> Result<T, E>;
 
     pub fn get(&self, at: &Pointer) -> Option<&serde_json::Value>;
     pub fn resolve(&self, at: &Pointer) -> Option<(Pointer, &serde_json::Value)>;
@@ -211,7 +214,7 @@ What the app must do:
 - Remove secrets from server URLs and error text before saving history or drafts.
 - Put the server in `SecretKey::field` when a value differs per server.
 - Delete a spec's secrets by key. `forget_spec` clears only history and drafts.
-- Test with `open_at` and `SessionStore`. `API_KITTEN_DATA_DIR` moves the files but not the keychain.
+- Test with `open_at` and `SessionStore`. `API_KITTEN_DATA_DIR` moves the files, and `API_KITTEN_SECRETS=session` keeps the app away from the keychain.
 
 ### kitten_ui
 

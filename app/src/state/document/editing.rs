@@ -87,7 +87,7 @@ impl OpenDocument {
         cx: &mut Context<Self>,
     ) -> Task<Result<T, EditError>> {
         self.flush_source(cx);
-        self.change_or_close(ChangeOrigin::Form, change, cx)
+        self.change_or_close(ChangeOrigin::Form, |spec| spec.as_one_step(change), cx)
     }
 
     pub fn move_operation(

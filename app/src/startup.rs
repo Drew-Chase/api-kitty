@@ -10,7 +10,7 @@ use crate::file_picker::SystemFilePicker;
 use crate::screens::shell::Shell;
 use crate::services::{Backend, Services};
 use crate::state::AppState;
-use crate::{APP_ID, commands};
+use crate::{APP_ID, commands, screens};
 
 const APP_NAME: &str = "API Kitten";
 
@@ -22,6 +22,7 @@ pub fn open_app(spec: Option<PathBuf>) -> ExitCode {
         .run(move |cx| {
             gpui_kit::init(cx);
             kitten_ui::init(cx);
+            screens::register_panels(cx);
             cx.set_app_identity(APP_ID, APP_NAME);
             cx.spawn(async move |cx| {
                 if let Err(error) = start(spec, cx).await {

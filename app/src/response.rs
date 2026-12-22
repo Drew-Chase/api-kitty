@@ -1,6 +1,8 @@
 mod example;
 mod pretty;
 
+use std::sync::Arc;
+
 use kitten_contract::{Dialect, ReceivedResponse, ResponseReport, check_response};
 use kitten_http::{HttpError, HttpResponse};
 use kitten_ui::code_editor::CodeLanguage;
@@ -23,7 +25,7 @@ pub struct Answer {
 
 pub enum ResponseBody {
     Empty,
-    Text(TextDocument),
+    Text(Arc<TextDocument>),
     Binary,
 }
 
@@ -33,12 +35,16 @@ impl ResponseBody {
             return Self::Empty;
         }
         if let Some(json) = pretty_json(&response.body) {
-            return Self::Text(TextDocument::new(json, CodeLanguage::Json));
+            return Self::text(json, CodeLanguage::Json);
         }
         match readable_text(response) {
-            Some(text) => Self::Text(TextDocument::new(text.to_owned(), CodeLanguage::Plain)),
+            Some(text) => Self::text(text.to_owned(), CodeLanguage::Plain),
             None => Self::Binary,
         }
+    }
+
+    fn text(text: String, language: CodeLanguage) -> Self {
+        Self::Text(Arc::new(TextDocument::new(text, language)))
     }
 }
 
