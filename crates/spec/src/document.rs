@@ -157,6 +157,28 @@ impl Document {
         self.show_restored(restored)
     }
 
+    pub fn can_undo(&self) -> bool {
+        self.history.can_undo()
+    }
+
+    pub fn can_redo(&self) -> bool {
+        self.history.can_redo()
+    }
+
+    pub fn as_one_step<T, E>(&mut self, change: impl FnOnce(&mut Self) -> Result<T, E>) -> Result<T, E> {
+        let before = self.clone();
+        let outcome = change(self);
+        if outcome.is_err() {
+            *self = before;
+            return outcome;
+        }
+        self.history = before.history;
+        if self.text != before.text {
+            self.history.record(&before.text, &self.text);
+        }
+        outcome
+    }
+
     fn show_restored(&mut self, text: Option<String>) -> bool {
         let is_restored = text.is_some();
         if let Some(text) = text {

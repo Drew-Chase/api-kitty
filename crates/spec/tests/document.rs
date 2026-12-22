@@ -115,3 +115,31 @@ fn lines_and_pointers_match() {
     assert_eq!(document.pointer_at_line(10), None);
     assert_eq!(document.line_of(&at("/missing")), None);
 }
+
+#[test]
+fn several_edits_can_be_one_undo_step() {
+    let mut document = Document::new_spec("Cafe", Format::Yaml);
+    let start = document.text().to_owned();
+    let edited: Result<(), SpecError> = document.as_one_step(|document| {
+        document.set(&at("/info/title"), json!("Bakery"))?;
+        document.set(&at("/info/version"), json!("2.0.0"))
+    });
+    edited.unwrap();
+    assert!(document.can_undo() && !document.can_redo());
+    assert!(document.undo());
+    assert_eq!(document.text(), start);
+    assert!(!document.can_undo() && document.can_redo());
+}
+
+#[test]
+fn a_step_that_fails_changes_nothing() {
+    let mut document = Document::new_spec("Cafe", Format::Yaml);
+    let start = document.text().to_owned();
+    let edited = document.as_one_step(|document| {
+        document.set(&at("/info/title"), json!("Bakery"))?;
+        document.remove(&at("/nowhere"))
+    });
+    assert!(matches!(edited, Err(SpecError::NotFound(_))));
+    assert_eq!(document.text(), start);
+    assert!(!document.can_undo());
+}

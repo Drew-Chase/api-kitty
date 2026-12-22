@@ -43,6 +43,14 @@ impl History {
         Some(restored)
     }
 
+    pub fn can_undo(&self) -> bool {
+        !self.done.is_empty()
+    }
+
+    pub fn can_redo(&self) -> bool {
+        !self.undone.is_empty()
+    }
+
     fn forget_undone(&mut self) {
         self.bytes -= self.undone.drain(..).map(|change| change.size()).sum::<usize>();
     }
