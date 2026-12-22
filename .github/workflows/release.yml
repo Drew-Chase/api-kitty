@@ -1,0 +1,220 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  version:
+    name: Check the version
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup show
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: just
+      - if: github.ref_type == 'tag'
+        run: just release-version "$GITHUB_REF_NAME"
+      - if: github.ref_type != 'tag'
+        run: just release-version
+
+  windows:
+    name: Windows ${{ matrix.arch }}
+    needs: version
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            os: windows-latest
+          - arch: aarch64
+            os: windows-11-arm
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup show
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: just
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "8.0.x"
+      - name: Install WiX
+        run: dotnet tool install --global wix --version 5.0.2
+      - name: Install NSIS
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) {
+            choco install nsis --yes --no-progress
+          }
+      - name: Put LLVM on the path for the ARM64 assembler
+        if: matrix.arch == 'aarch64'
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "$env:ProgramFiles\LLVM\bin\clang.exe")) {
+            choco install llvm --yes --no-progress
+          }
+          "$env:ProgramFiles\LLVM\bin" >> $env:GITHUB_PATH
+      - name: Build and package
+        run: just package
+      - name: Smoke test the program
+        shell: pwsh
+        run: |
+          $process = Start-Process -FilePath target\release\api-kitten.exe -ArgumentList "--version" -PassThru -Wait
+          if ($process.ExitCode -ne 0) { exit $process.ExitCode }
+      - name: Smoke test the installers
+        shell: pwsh
+        run: |
+          $setup = Start-Process -FilePath (Get-Item dist\*-setup.exe) -ArgumentList "/S" -PassThru -Wait
+          if ($setup.ExitCode -ne 0) { exit $setup.ExitCode }
+          if (-not (Test-Path "$env:LOCALAPPDATA\Programs\API Kitten\api-kitten.exe")) { throw "setup.exe installed nothing" }
+          $msi = (Get-Item dist\*-setup.msi).FullName
+          $install = Start-Process -FilePath msiexec -ArgumentList "/i `"$msi`" /qn /norestart" -PassThru -Wait
+          if ($install.ExitCode -ne 0) { exit $install.ExitCode }
+          if (-not (Test-Path "$env:ProgramFiles\API Kitten\api-kitten.exe")) { throw "setup.msi installed nothing" }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-${{ matrix.arch }}
+          if-no-files-found: error
+          path: dist/*
+
+  macos:
+    name: macOS ${{ matrix.arch }}
+    needs: version
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            os: macos-15-intel
+          - arch: aarch64
+            os: macos-latest
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup show
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: just
+      - name: Build and package
+        run: just package
+      - name: Smoke test the program
+        run: '"target/package/dmg/API Kitten.app/Contents/MacOS/api-kitten" --version'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos-${{ matrix.arch }}
+          if-no-files-found: error
+          path: dist/*
+
+  linux:
+    name: Linux ${{ matrix.arch }}
+    needs: version
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            os: ubuntu-22.04
+            appimagetool: ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
+            runtime: 2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d
+          - arch: aarch64
+            os: ubuntu-22.04-arm
+            appimagetool: f0837e7448a0c1e4e650a93bb3e85802546e60654ef287576f46c71c126a9158
+            runtime: 00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup show
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: just,cargo-deb,cargo-generate-rpm
+      - run: just linux-deps
+      - name: Install the packaging tools
+        run: |
+          sudo apt-get install --yes --no-install-recommends flatpak flatpak-builder desktop-file-utils appstream
+          sudo flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          sudo flatpak install --noninteractive flathub org.freedesktop.Platform//25.08 org.freedesktop.Sdk//25.08
+      - name: Fetch appimagetool
+        env:
+          TOOL_SHA256: ${{ matrix.appimagetool }}
+          RUNTIME_SHA256: ${{ matrix.runtime }}
+        run: |
+          tools="$RUNNER_TEMP/appimage"
+          mkdir -p "$tools"
+          curl --fail --location --silent --show-error --output "$tools/appimagetool" "https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-${{ matrix.arch }}.AppImage"
+          curl --fail --location --silent --show-error --output "$tools/runtime" "https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-${{ matrix.arch }}"
+          echo "$TOOL_SHA256  $tools/appimagetool" | sha256sum --check
+          echo "$RUNTIME_SHA256  $tools/runtime" | sha256sum --check
+          chmod +x "$tools/appimagetool"
+          {
+            echo "APPIMAGETOOL=$tools/appimagetool"
+            echo "APPIMAGE_RUNTIME=$tools/runtime"
+            echo "APPIMAGE_EXTRACT_AND_RUN=1"
+          } >> "$GITHUB_ENV"
+      - name: Build and package
+        run: just package
+      - name: Smoke test the packages
+        run: |
+          sudo apt-get install --yes ./dist/*.deb
+          api-kitten --version
+          desktop-file-validate /usr/share/applications/io.github.drew_chase.ApiKitten.desktop
+          appstreamcli validate --no-net /usr/share/metainfo/io.github.drew_chase.ApiKitten.metainfo.xml
+          appimage=(dist/*.AppImage)
+          "./${appimage[0]}" --version
+          flatpak install --user --noninteractive ./dist/*.flatpak
+          flatpak run io.github.drew_chase.ApiKitten --version
+          docker run --rm --volume "$PWD/dist:/dist:ro" fedora:latest sh -c 'dnf install --assumeyes /dist/*.rpm && api-kitten --version'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-${{ matrix.arch }}
+          if-no-files-found: error
+          path: dist/*
+
+  release:
+    name: Publish the release
+    if: github.ref_type == 'tag'
+    needs: [version, windows, macos, linux]
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup show
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: just
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - run: just checksums
+      - name: Create the release with no changelog
+        run: |
+          prerelease=()
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then
+            prerelease=(--prerelease)
+          fi
+          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "$GITHUB_REF_NAME" --notes "" "${prerelease[@]}"
