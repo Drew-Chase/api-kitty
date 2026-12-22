@@ -27,7 +27,7 @@ pub(super) fn code_size_row(
     let labels: Vec<_> = sizes.iter().map(|size| format!("{size} px")).collect();
     let select = Select::new(id, "Code size", selected)
         .options(labels)
-        .width(px(96.))
+        .width(px(112.))
         .on_select(cx.listener(move |dialog, index: &usize, _, cx| {
             if let Some(size) = sizes.get(*index).copied() {
                 dialog.change(move |settings| settings.code_font_size = size, cx);

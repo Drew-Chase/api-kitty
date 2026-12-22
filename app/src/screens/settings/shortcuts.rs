@@ -1,4 +1,4 @@
-use gpui_kit::{Context, IntoElement, ParentElement, Styled, div, px};
+use gpui_kit::{Context, IntoElement, Keystroke, ParentElement, Styled, component::kbd::Kbd, div, px};
 use kitten_ui::prelude::*;
 
 use super::SettingsDialog;
@@ -6,21 +6,15 @@ use crate::commands;
 
 const ROW_HEIGHT: f32 = 34.;
 
-pub fn shortcut_text(keystroke: &str) -> String {
-    let parts = keystroke.split('-').map(|part| {
-        let mut characters = part.chars();
-        let first = characters.next().map(|first| first.to_ascii_uppercase());
-        first.into_iter().chain(characters).collect::<String>()
-    });
-    parts.collect::<Vec<_>>().join("+")
-}
-
 impl SettingsDialog {
     pub(super) fn shortcuts_page(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let os = cx.platform_info().os;
         let rows = commands::all().into_iter().map(|command| {
-            let keys = command.keystroke().map(|keys| shortcut_text(&keys));
+            let keys = command
+                .keystroke()
+                .and_then(|keys| Keystroke::parse_with_os(&keys, os).ok());
             let keys = match keys {
-                Some(keys) => code(keys),
+                Some(keys) => code(Kbd::format(&keys)),
                 None => code("No shortcut").color(cx.colors().muted),
             };
             div()

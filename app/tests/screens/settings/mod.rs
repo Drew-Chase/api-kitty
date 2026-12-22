@@ -5,7 +5,6 @@ use kitten_storage::ThemeChoice;
 
 use super::editor::code_sizes;
 use super::requests::parse_timeout;
-use super::shortcuts::shortcut_text;
 use super::{Page, SettingsDialog};
 use crate::support::TestApp;
 
@@ -18,9 +17,7 @@ fn a_timeout_has_to_be_a_positive_number_of_seconds() {
 }
 
 #[test]
-fn shortcuts_and_sizes_read_well() {
-    assert_eq!(shortcut_text("ctrl-shift-s"), "Ctrl+Shift+S");
-    assert_eq!(shortcut_text("ctrl-,"), "Ctrl+,");
+fn an_unusual_code_size_stays_a_choice() {
     assert!(code_sizes(13).contains(&13));
     assert_eq!(code_sizes(32).last(), Some(&32));
 }
