@@ -139,7 +139,10 @@ impl Workbench {
                 let workspace = self.state.workspace.clone();
                 workspace.update(cx, |workspace, cx| workspace.show_view(View::Source, cx));
             }
-            DocumentEvent::Changed(_) | DocumentEvent::StatusChanged | DocumentEvent::Saved => self.redraw_tabs(cx),
+            DocumentEvent::Changed(_)
+            | DocumentEvent::StatusChanged
+            | DocumentEvent::Saved
+            | DocumentEvent::SchemaSelected => self.redraw_tabs(cx),
             _ => {}
         }
     }

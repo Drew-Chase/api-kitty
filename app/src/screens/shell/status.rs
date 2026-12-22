@@ -3,11 +3,12 @@ mod message;
 use std::time::Duration;
 
 use gpui_kit::{
-    AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Subscription, Task, Window, div, px,
+    Context, Entity, Hsla, IntoElement, ParentElement, Render, Styled, Subscription, Task, Window, div, px,
 };
-use kitten_spec::{Format, Pointer, Severity};
+use kitten_spec::{Format, Severity};
 use kitten_ui::{frame, prelude::*};
 
+use crate::screens::schema_editor::SchemaUsages;
 use crate::state::{AppState, ChangedPlace, DocumentEvent, OpenDocument, View, WorkspaceEvent};
 use message::{Message, counted, message};
 
@@ -18,9 +19,8 @@ pub struct StatusBar {
     state: AppState,
     is_asking: bool,
     changed_endpoints: Option<usize>,
-    schema_uses: Option<usize>,
+    usages: Option<(Entity<SchemaUsages>, Subscription)>,
     counting_changes: Option<Task<()>>,
-    counting_uses: Option<Task<()>>,
     document_events: Option<Subscription>,
     session_changes: Option<Subscription>,
     _workspace: Subscription,
@@ -30,7 +30,7 @@ impl StatusBar {
     pub fn new(state: AppState, cx: &mut Context<Self>) -> Self {
         let workspace = cx.subscribe(&state.workspace, |status, _, event, cx| match event {
             WorkspaceEvent::ActiveDocumentChanged => status.follow_document(cx),
-            WorkspaceEvent::ViewChanged => status.count_uses(cx),
+            WorkspaceEvent::ViewChanged => status.follow_view(cx),
             WorkspaceEvent::OpeningChanged => cx.notify(),
             _ => {}
         });
@@ -38,9 +38,8 @@ impl StatusBar {
             state,
             is_asking: false,
             changed_endpoints: None,
-            schema_uses: None,
+            usages: None,
             counting_changes: None,
-            counting_uses: None,
             document_events: None,
             session_changes: None,
             _workspace: workspace,
@@ -59,16 +58,12 @@ impl StatusBar {
         self.document_events = document.map(|document| cx.subscribe(&document, Self::on_document_event));
         self.follow_session(cx);
         self.count_changes_soon(cx);
-        self.count_uses(cx);
+        self.follow_view(cx);
     }
 
     fn on_document_event(&mut self, _: Entity<OpenDocument>, event: &DocumentEvent, cx: &mut Context<Self>) {
         match event {
-            DocumentEvent::Changed(_) | DocumentEvent::Saved => {
-                self.count_changes_soon(cx);
-                self.count_uses(cx);
-            }
-            DocumentEvent::SchemaSelected => self.count_uses(cx),
+            DocumentEvent::Changed(_) | DocumentEvent::Saved => self.count_changes_soon(cx),
             DocumentEvent::ActiveOperationChanged => self.follow_session(cx),
             _ => cx.notify(),
         }
@@ -105,29 +100,19 @@ impl StatusBar {
         Some(changes.iter().filter(|change| is_endpoint(&change.place)).count())
     }
 
-    fn count_uses(&mut self, cx: &mut Context<Self>) {
-        self.schema_uses = None;
-        self.counting_uses = self.start_counting_uses(cx);
+    fn follow_view(&mut self, cx: &mut Context<Self>) {
+        let is_about_schemas = self.state.workspace.read(cx).view() == View::Schemas;
+        if is_about_schemas && self.usages.is_none() {
+            let usages = SchemaUsages::shared(&self.state, cx);
+            let changes = cx.observe(&usages, |_, _, cx| cx.notify());
+            self.usages = Some((usages, changes));
+        }
         cx.notify();
     }
 
-    fn start_counting_uses(&self, cx: &Context<Self>) -> Option<Task<()>> {
-        if self.state.workspace.read(cx).view() != View::Schemas {
-            return None;
-        }
-        let document = self.state.active_document(cx)?;
-        let document = document.read(cx);
-        let schemas = Pointer::root().child("components").child("schemas");
-        let at = schemas.child(document.selected_schema()?);
-        let snapshot = document.snapshot().clone();
-        let counting = cx.background_spawn(async move { snapshot.document.usages_of(&at).len() });
-        Some(cx.spawn(async move |status, cx| {
-            let uses = counting.await;
-            let _ = status.update(cx, |status, cx| {
-                status.schema_uses = Some(uses);
-                cx.notify();
-            });
-        }))
+    fn schema_uses(&self, document: &OpenDocument, cx: &Context<Self>) -> Option<usize> {
+        let (usages, _) = self.usages.as_ref()?;
+        usages.read(cx).count(document.selected_schema()?)
     }
 
     pub fn message(&self, cx: &Context<Self>) -> Message {
@@ -151,7 +136,7 @@ impl StatusBar {
             exchange,
             workspace.view(),
             self.changed_endpoints,
-            self.schema_uses,
+            self.schema_uses(document, cx),
         )
     }
 
@@ -182,15 +167,22 @@ fn health(document: &OpenDocument, cx: &Context<StatusBar>) -> impl IntoElement 
     let colors = cx.colors();
     let errors = document.problem_count(Severity::Error);
     let warnings = document.problem_count(Severity::Warning);
-    let (glyph, text, color) = match (errors, warnings) {
-        (0, 0) if document.is_checking_problems() => (None, "Checking the spec".to_owned(), colors.muted),
-        (0, 0) => (Some(Icon::Check), "Valid spec".to_owned(), colors.ok),
-        (0, count) => (Some(Icon::Warn), counted(count, "warning"), colors.client),
-        (count, _) => (Some(Icon::Error), counted(count, "error"), colors.server),
-    };
+    let found = line().flex_none().gap(px(16.));
+    if errors + warnings > 0 {
+        let errors = (errors > 0).then(|| fact(Icon::Error, counted(errors, "error"), colors.server));
+        let warnings = (warnings > 0).then(|| fact(Icon::Warn, counted(warnings, "warning"), colors.client));
+        return found.children(errors).children(warnings);
+    }
+    if document.is_checking_problems() {
+        return found.child(note("Checking the spec").color(colors.muted));
+    }
+    found.child(fact(Icon::Check, "Valid spec".to_owned(), colors.ok))
+}
+
+fn fact(glyph: Icon, text: String, color: Hsla) -> impl IntoElement {
     line()
         .flex_none()
-        .children(glyph.map(|glyph| icon(glyph).color(color)))
+        .child(icon(glyph).color(color))
         .child(note(text).color(color))
 }
 

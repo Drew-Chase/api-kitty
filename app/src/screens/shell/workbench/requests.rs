@@ -93,7 +93,6 @@ impl Workbench {
             let place = self.request_place(&area, cx);
             put(&area, &home, place, true, window, cx);
         }
-        self.show_active_request(window, cx);
         if !wanted.is_empty() && is_home_shown {
             area.update(cx, |area, cx| home.remove_from(area, window, cx));
         }

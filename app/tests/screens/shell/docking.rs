@@ -206,3 +206,21 @@ fn the_endpoint_editor_can_open_the_send_view(cx: &mut TestAppContext) {
     click("Try it", cx);
     assert_eq!(view(&app, cx), View::Send);
 }
+
+#[gpui_kit::test]
+fn switching_views_keeps_the_chosen_tabs(cx: &mut TestAppContext) {
+    let app = TestApp::start(cx);
+    let document = app.open_text(SPEC, cx);
+    let (shell, cx) = open_shell(&app, cx);
+    open(&document, get_cat(), cx);
+    shell.update_in(cx, |shell, window, cx| {
+        let workbench = shell.workbench.clone();
+        workbench.update(cx, |workbench, cx| {
+            workbench.stack_on_requests(PanelKind::Response, window, cx)
+        });
+    });
+    show_view(&app, View::Endpoints, cx);
+    show_view(&app, View::Send, cx);
+    let shows_response = shell.read_with(cx, |shell, cx| shell.workbench.read(cx).is_shown(PanelKind::Response));
+    assert!(shows_response);
+}

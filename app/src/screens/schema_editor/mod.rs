@@ -13,3 +13,4 @@ mod usages;
 pub use example::ExamplePanel;
 pub use list::SchemaListPanel;
 pub use panel::SchemaPanel;
+pub use usages::SchemaUsages;

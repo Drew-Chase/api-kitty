@@ -1,6 +1,6 @@
 use gpui_kit::{App, Context, Window};
 
-use super::arrangement::Slot;
+use super::arrangement::{Arrangement, Slot};
 use super::{PanelKind, Workbench};
 use crate::state::{OperationKey, View};
 
@@ -38,5 +38,14 @@ impl Workbench {
 
     pub fn focus_panel(&mut self, kind: PanelKind, window: &mut Window, cx: &mut Context<Self>) {
         self.show_panel(kind, window, cx);
+    }
+
+    pub fn stack_on_requests(&mut self, kind: PanelKind, window: &mut Window, cx: &mut Context<Self>) {
+        let stacked = Arrangement::Tabs {
+            slots: vec![Slot::Panel(PanelKind::Requests), Slot::Panel(kind)],
+            active: 1,
+        };
+        let stacked = self.arrangement_with_requests(stacked, cx);
+        self.rebuild(View::Send, stacked, window, cx);
     }
 }

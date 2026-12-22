@@ -34,7 +34,8 @@ pub fn message(
         View::Send => exchange.and_then(|exchange| about_exchange(exchange, document)),
         View::Schemas => about_schema(document, schema_uses),
         View::Source => about_problems(document),
-        View::Endpoints | View::Servers => None,
+        View::Servers => Some(Message::new(Mascot::Idle, sending_to(document))),
+        View::Endpoints => None,
     };
     about_view.unwrap_or_else(|| about_changes(document, changed_endpoints))
 }
@@ -42,11 +43,7 @@ pub fn message(
 fn about_exchange(exchange: &Exchange, document: &OpenDocument) -> Option<Message> {
     match exchange {
         Exchange::Idle => None,
-        Exchange::Sending { .. } => {
-            let server = document.active_server();
-            let text = server.map_or("Sending".to_owned(), |server| format!("Sending to {}", server.label));
-            Some(Message::new(Mascot::Sending, text))
-        }
+        Exchange::Sending { .. } => Some(Message::new(Mascot::Sending, sending_to(document))),
         Exchange::Answered(answer) => {
             let response = &answer.response;
             let status = format!("{} {}", response.status, response.reason);
@@ -54,6 +51,13 @@ fn about_exchange(exchange: &Exchange, document: &OpenDocument) -> Option<Messag
             Some(Message::new(Mascot::for_status(response.status), text))
         }
         Exchange::Failed(failure) => Some(about_failure(failure.kind)),
+    }
+}
+
+fn sending_to(document: &OpenDocument) -> String {
+    match document.active_server() {
+        Some(server) => format!("Sending to {}", server.label),
+        None => "No server chosen".to_owned(),
     }
 }
 
