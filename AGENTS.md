@@ -24,10 +24,31 @@ Key facts:
   lives in local app data and is **never** written to the spec.
 - **Design:** `.design/tokens.json` is the source of truth for colors. Pixel-art
   chrome, clean monospace for code and data, dark and light themes, dockable panels.
-- **Status:** design phase, no application code yet. Undecided: OpenAPI 3.0 only or
-  3.1 as well; whether saving preserves YAML comments and key order; HTTP client;
-  where secrets are stored; platforms beyond Windows; CI and packaging. Confirm
-  before assuming.
+- **Status:** the designs are finished. There is no application code yet, only a
+  throwaway test in `spikes/gpui-look`. See "Current Work" below.
+- **Undecided:** OpenAPI 3.0 only or 3.1 as well; whether saving preserves YAML
+  comments and key order; HTTP client; where secrets are stored; platforms beyond
+  Windows; CI and packaging. Confirm before assuming.
+
+## Current Work
+
+Read this first when starting on a new machine or in a new session. Keep it current.
+
+- **In progress:** the GPUI look and docking test. The user asked for it, so its code
+  may be edited. [spikes/gpui-look/README.md](spikes/gpui-look/README.md) says what is
+  written, what was learned, how to run it and what is left to check.
+- **Next:** finish that checklist, then make the decisions listed under "Undecided",
+  then start the app shell when the user asks for it.
+- **Roadmap:** https://github.com/users/Drew-Chase/projects/12 holds the full list of
+  work. It is **public**, so keep private details out of it. "Released" is only for
+  work that is part of an actual release; finished but unreleased work goes in
+  "In Review". Reading or changing it needs `gh auth refresh -h github.com -s project`.
+- **Decisions already made:** pixel-art chrome with clean code text; the teal and nose
+  pink palette; Pixelify Sans as the default interface font, with clearer fonts offered
+  in the appearance settings for accessibility.
+
+New machine setup: Rust (1.100.1 is known to work) with the MSVC C++ build tools and a Windows SDK,
+Node (24 is known to work), and Microsoft Edge (used by the design check and export scripts).
 
 ## Writing Code: Only When Explicitly Asked
 
@@ -106,7 +127,8 @@ When reasoning about a change or answering a question about impact, work through
 
 ## Tooling Rules
 
-- There is no Cargo project yet. Once there is, build and lint with Cargo:
+- The app has no Cargo project yet; the only crate is `spikes/gpui-look`, so run Cargo
+  from that folder. Build and lint with Cargo:
   - `cargo build`
   - `cargo clippy --all-targets`
   - `cargo test`
@@ -124,6 +146,8 @@ You may create commits. When you do, follow this rule exactly:
 
 > Commit all uncommitted changes, separate into sections and create multiple
 > commits when it makes sense. Never add any AI attributions.
+
+Commit as you go. The user pushes to the remote; do not push unless asked.
 
 Do not add "Co-Authored-By", "Generated with", or any other AI attribution to
 commit messages — write only the message content.
