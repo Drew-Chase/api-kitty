@@ -34,6 +34,18 @@ Color values live in [tokens.json](tokens.json). This page says how to use them.
 | Code, data, body | JetBrains Mono 400 | 13/20 |
 | Notes, status bar | JetBrains Mono 400 | 12/20 |
 
+### Interface font setting
+
+Settings > Appearance > Interface font replaces Pixelify Sans everywhere at once. Each option is shown in its own font. It is stored in local app data.
+
+| Option | Font | Buttons and tabs | Labels |
+|---|---|---|---|
+| Pixel (default) | Pixelify Sans | 16 | 14 |
+| Clear mono | JetBrains Mono | 13 | 12 |
+| System | The operating system's font | 14 | 13 |
+
+Headings keep their size. Icons, borders, the mascot, and code and data text don't change.
+
 **Digits never use Pixelify Sans.** Its 5 reads as S, so "500" looks like "S00". The CSS leaves digits out of the font's range so they fall through to JetBrains Mono. GPUI will need separate text runs, or a copy of the font without digits. The font license has naming rules for modified copies.
 
 Status codes, URLs, names from the spec and anything a user might copy are always JetBrains Mono.

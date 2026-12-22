@@ -16,6 +16,7 @@ Each has a dark and a light PNG in `exports/`.
 |---|---|---|
 | 01 | Welcome | Open, create, recent files, drop a file |
 | 02 | Main workspace | Request and response side by side, history below |
+| 02b | Main workspace, clear font | The same screen with the accessible font setting |
 | 03 | Endpoint editor | A form, with the YAML it writes beside it |
 | 04 | Schema editor | Properties, `$ref` links, where a schema is used |
 | 05 | Source view | YAML and form together, with problems and fixes |
@@ -33,6 +34,7 @@ Each has a dark and a light PNG in `exports/`.
 4. **The user can always tell what gets saved.** "In spec" and "Local only" labels mark the difference. Only "Save as example" puts a response into the file.
 5. **Errors are compared with the spec.** A 409 the spec describes looks different from a 500 it doesn't.
 6. **The kitten reacts but never covers data.** It appears in empty panels and the status bar, and can be turned off.
+7. **The pixel font is a choice.** Pixelify Sans is the default, but its rounded capital B and C can be mistaken at small sizes. Settings > Appearance offers two clearer interface fonts.
 
 ## References
 
@@ -48,7 +50,6 @@ Each has a dark and a light PNG in `exports/`.
 - Does saving keep YAML comments and key order? The source view assumes it does, which limits the choice of parser.
 - Where are secrets stored? Windows Credential Manager is one option.
 - Which platforms besides Windows?
-- Is Pixelify Sans legible enough? Its capital B and C are rounded and can be mistaken at small sizes.
 
 ## Tools
 
