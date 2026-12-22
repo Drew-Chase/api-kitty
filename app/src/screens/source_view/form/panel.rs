@@ -1,6 +1,6 @@
 use gpui_kit::{
     Action, AnyElement, App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, InteractiveElement,
-    IntoElement, ParentElement, Render, SharedString, StatefulInteractiveElement, Styled, Subscription, Window,
+    IntoElement, ParentElement, Render, Role, SharedString, StatefulInteractiveElement, Styled, Subscription, Window,
     base::dock::{Panel, PanelEvent},
     div, px,
 };
@@ -183,7 +183,7 @@ impl FormPanel {
     }
 
     fn entry(&self, at: (usize, usize), entry: &Entry, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let muted = cx.colors().muted;
+        let (muted, hover) = (cx.colors().muted, cx.colors().hover);
         let tags: Vec<AnyElement> = entry
             .tags
             .iter()
@@ -200,9 +200,13 @@ impl FormPanel {
             let Some(target) = entry.target.clone() else {
                 return lead.into_any_element();
             };
+            let label = [entry.status.as_deref().unwrap_or_default(), &entry.text].join(" ");
             lead.id(("entry", at.0 * 1000 + at.1))
+                .role(Role::Button)
+                .aria_label(format!("Go to {}", label.trim()))
                 .tab_index(0)
                 .cursor_pointer()
+                .focus_visible(|row| row.bg(hover))
                 .on_click(cx.listener(move |panel, _, _, cx| panel.reveal(target.clone(), cx)))
                 .into_any_element()
         });

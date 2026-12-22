@@ -1,5 +1,5 @@
 use gpui_kit::{
-    Context, Entity, EntityId, Focusable, InteractiveElement, IntoElement, ParentElement, Render,
+    Context, Entity, EntityId, Focusable, InteractiveElement, IntoElement, ParentElement, Render, Role,
     StatefulInteractiveElement, Styled, Subscription, Window,
     component::input::{EditorState, InputEvent, Redo, Undo},
     div, point, px,
@@ -232,7 +232,7 @@ impl Buffer {
     }
 
     fn crumbs(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let muted = cx.colors().muted;
+        let (muted, hover) = (cx.colors().muted, cx.colors().hover);
         let segments = self.subject.pointer.segments();
         let skipped = segments.len().saturating_sub(DEEPEST_CRUMBS);
         let crumbs = segments.iter().enumerate().skip(skipped).map(|(index, segment)| {
@@ -247,8 +247,11 @@ impl Buffer {
                 .child(
                     div()
                         .id(("crumb", index))
+                        .role(Role::Button)
+                        .aria_label(format!("Go to {text}"))
                         .tab_index(0)
                         .cursor_pointer()
+                        .focus_visible(|crumb| crumb.bg(hover))
                         .on_click(cx.listener(move |buffer, _, _, cx| {
                             let target = target.clone();
                             buffer.document.update(cx, |document, cx| document.reveal(target, cx));
