@@ -10,7 +10,7 @@ mod sent_path;
 mod server;
 
 pub use auth::{CredentialField, CredentialSlot, credential_fields, credential_slots};
-pub(crate) use auth::{auth_entries, required_schemes};
+pub(crate) use auth::{auth_entries, required_schemes, secret_values};
 pub use body::{BodyKind, BodySource};
 pub use build::BuildError;
 pub use draft::{BodyDraft, FieldDraft, FormFieldDraft, FormValue, ParameterDraft, RequestDraft};

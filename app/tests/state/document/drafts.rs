@@ -165,6 +165,36 @@ fn a_keychain_that_refuses_is_reported(cx: &mut TestAppContext) {
     assert!(app.stored_text().contains("cafeToken"));
 }
 
+fn stored_after_login(user: &str, password: &str, cx: &mut TestAppContext) -> String {
+    let app = TestApp::start(cx);
+    let document = app.open_text(SPEC, cx);
+    let vault = document.read_with(cx, |document, _| document.vault().clone());
+    for (field, value) in [(CredentialField::Username, user), (CredentialField::Password, password)] {
+        let slot = CredentialSlot {
+            field,
+            ..credential("cafeLogin", "http://localhost:1")
+        };
+        vault.update(cx, |vault, cx| vault.set(slot, value, cx));
+    }
+    let session = document.update(cx, |document, cx| document.session(&book_visit(), cx));
+    cx.run_until_parked();
+    session.update(cx, |session, cx| {
+        let body = "{\"latest\": true, \"name\": \"test order\", \"note\": \"pw hunter2, Basic dGVzdDpodW50ZXIy\"}";
+        session.edit_draft(|draft| draft.body.text = body.to_owned(), cx);
+    });
+    wait(SAVE_DELAY, cx);
+    app.stored_text()
+}
+
+#[gpui_kit::test]
+fn a_user_name_does_not_cut_words_out_of_a_draft(cx: &mut TestAppContext) {
+    let stored = stored_after_login("test", "hunter2", cx);
+    assert!(stored.contains("latest") && stored.contains("test order"), "{stored}");
+    for secret in ["hunter2", "dGVzdDpodW50ZXIy"] {
+        assert!(!stored.contains(secret), "{stored}");
+    }
+}
+
 #[gpui_kit::test]
 fn a_mistyped_server_address_is_stored_without_its_password(cx: &mut TestAppContext) {
     for address in ["https:///admin:hunter2@127.0.0.1:1", "https:/admin:hunter2@127.0.0.1:1"] {

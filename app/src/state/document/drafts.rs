@@ -1,13 +1,14 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use gpui_kit::{AppContext, Context};
+use gpui_kit::{App, AppContext, Context};
 use kitten_http::Secret;
 use kitten_storage::{SpecKey, StorageError};
 
 use super::{DocumentEvent, OpenDocument};
 use crate::request::{
-    ActiveServer, BodySource, CredentialSlot, Redactor, RequestDraft, SavedDrafts, credential_slots, fill_body, prefill,
+    ActiveServer, BodySource, CredentialSlot, Redactor, RequestDraft, SavedDrafts, credential_slots, fill_body,
+    prefill, secret_values,
 };
 use crate::state::OperationKey;
 use crate::worker::Reply;
@@ -126,8 +127,8 @@ impl OpenDocument {
         }
     }
 
-    pub(super) fn known_secrets(&self, cx: &Context<Self>) -> Vec<Secret> {
-        self.vault.read(cx).known_secrets().cloned().collect()
+    pub(crate) fn known_secrets(&self, cx: &App) -> Vec<Secret> {
+        secret_values(self.vault.read(cx).credentials())
     }
 
     pub(super) fn report_storage(

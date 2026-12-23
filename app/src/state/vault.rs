@@ -128,8 +128,8 @@ impl Vault {
         .detach();
     }
 
-    pub(super) fn known_secrets(&self) -> impl Iterator<Item = &Secret> {
-        self.values.values()
+    pub(super) fn credentials(&self) -> &HashMap<CredentialSlot, Secret> {
+        &self.values
     }
 
     pub(super) fn fetch(

@@ -352,3 +352,22 @@ fn a_chosen_file_and_an_unsaved_operation_are_shown(cx: &mut TestAppContext) {
     opened.cx.run_until_parked();
     assert!(opened.panel.read_with(opened.cx, is_dirty));
 }
+
+#[gpui_kit::test]
+fn copying_as_curl_keeps_words_that_match_the_user_name(cx: &mut TestAppContext) {
+    let opened = open(book_visit(), cx);
+    let (slots, vault) = opened.document.read_with(opened.cx, |document, _| {
+        (document.credential_slots(), document.vault().clone())
+    });
+    for slot in slots.into_iter().filter(|slot| slot.scheme == "cafeLogin") {
+        let value = match slot.field {
+            CredentialField::Username => "Mochi",
+            _ => "purr-secret",
+        };
+        vault.update(opened.cx, |vault, cx| vault.set(slot, value, cx));
+    }
+    opened.panel.update(opened.cx, |panel, cx| panel.copy_as_curl(cx));
+    opened.cx.run_until_parked();
+    let copied = opened.cx.read_from_clipboard().and_then(|item| item.text()).unwrap();
+    assert!(copied.contains("Mochi"), "{copied}");
+}

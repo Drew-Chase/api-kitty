@@ -252,15 +252,13 @@ impl RequestPanel {
         };
         let state = AppState::global(cx).clone();
         let document = self.document.read(cx);
-        let vault = document.vault().read(cx);
-        let slots = document.credential_slots();
         let source = CurlSource {
             snapshot: Arc::clone(document.snapshot()),
             operation,
             draft,
             address: document.active_server().map(|server| server.address),
             options: state.settings.read(cx).request_options(),
-            secrets: slots.iter().filter_map(|slot| vault.get(slot).cloned()).collect(),
+            secrets: document.known_secrets(cx),
         };
         let writing = cx.background_spawn(async move { curl_command(source) });
         cx.spawn(async move |_, cx| {

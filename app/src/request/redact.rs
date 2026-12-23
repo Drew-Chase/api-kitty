@@ -1,16 +1,17 @@
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD;
 pub(crate) use kitten_http::is_credential_name as is_sensitive_name;
 use kitten_http::{Auth, Secret, fill_path};
 use kitten_spec::{Document, Operation};
 use serde_json::Value;
 use url::Url;
 
+use super::auth::encoded_login;
 use super::build::shown_path;
 use super::{BodyDraft, FieldDraft, FormFieldDraft, FormValue, ParameterDraft, RequestDraft};
 
 pub(super) const HIDDEN: &str = "hidden";
 const SLASHES: [char; 2] = ['/', '\\'];
+const DISTINCTIVE_LENGTH: usize = 4;
+const DISTINCTIVE_WORD_LENGTH: usize = 8;
 
 pub(crate) fn without_credentials(url: &str) -> String {
     let shown = without_user_info(url);
@@ -83,9 +84,13 @@ impl Redactor {
     pub(super) fn replace(&self, text: &str, replacement: &str) -> String {
         let mut shown = text.to_owned();
         for form in &self.forms {
-            if shown.contains(form) {
-                shown = shown.replace(form, replacement);
+            if !shown.contains(form) {
+                continue;
             }
+            shown = match is_distinctive(form) {
+                true => shown.replace(form, replacement),
+                false => replace_standalone(&shown, form, replacement),
+            };
         }
         shown
     }
@@ -217,6 +222,47 @@ impl Cleaner<'_> {
     }
 }
 
+fn is_distinctive(form: &str) -> bool {
+    let is_word = form.bytes().all(|byte| byte.is_ascii_alphabetic());
+    let is_number = form.bytes().all(|byte| byte.is_ascii_digit());
+    let needed = match is_word || is_number {
+        true => DISTINCTIVE_WORD_LENGTH,
+        false => DISTINCTIVE_LENGTH,
+    };
+    form.chars().count() >= needed
+}
+
+fn replace_standalone(text: &str, form: &str, replacement: &str) -> String {
+    let mut shown = String::with_capacity(text.len());
+    let mut copied = 0;
+    for (start, _) in text.match_indices(form) {
+        let end = start + form.len();
+        let goes_on = text.as_bytes().get(end).is_some_and(u8::is_ascii_alphanumeric);
+        if goes_on || ends_inside_a_word(&text.as_bytes()[..start]) {
+            continue;
+        }
+        shown.push_str(&text[copied..start]);
+        shown.push_str(replacement);
+        copied = end;
+    }
+    shown.push_str(&text[copied..]);
+    shown
+}
+
+fn ends_inside_a_word(before: &[u8]) -> bool {
+    let ends_with_escape = match before {
+        [.., b'\\', _] => true,
+        [.., b'%', high, low] => is_hex(&[*high, *low]),
+        [.., b'\\', b'u', first, second, third, fourth] => is_hex(&[*first, *second, *third, *fourth]),
+        _ => false,
+    };
+    before.last().is_some_and(u8::is_ascii_alphanumeric) && !ends_with_escape
+}
+
+fn is_hex(digits: &[u8]) -> bool {
+    digits.iter().all(u8::is_ascii_hexdigit)
+}
+
 fn is_secret(parameter: &ParameterDraft) -> bool {
     parameter.sensitive || is_sensitive_name(&parameter.name)
 }
@@ -247,10 +293,9 @@ fn blank_sensitive_entries(value: &mut Value) -> bool {
 fn auth_forms(auth: &Auth) -> Vec<String> {
     match auth {
         Auth::Basic { username, password } => {
-            let pair = STANDARD.encode(format!("{}:{}", username.expose(), password.expose()));
-            let mut forms = written_forms(password.expose());
-            forms.extend(written_forms(username.expose()));
-            forms.push(pair);
+            let mut forms = written_forms(encoded_login(username, password).expose());
+            let secret = if password.is_empty() { username } else { password };
+            forms.extend(written_forms(secret.expose()));
             forms
         }
         Auth::Bearer(value) | Auth::Header { value, .. } | Auth::Query { value, .. } | Auth::Cookie { value, .. } => {
@@ -263,7 +308,8 @@ fn written_forms(secret: &str) -> Vec<String> {
     let form_encoded = url::form_urlencoded::byte_serialize(secret.as_bytes()).collect();
     let path_encoded = fill_path("{value}", &[("value".to_owned(), secret.to_owned())]).unwrap_or_default();
     let json = serde_json::to_string(secret).unwrap_or_default();
-    let json = json.trim_matches('"').to_owned();
+    let json = json.strip_prefix('"').and_then(|json| json.strip_suffix('"'));
+    let json = json.unwrap_or_default().to_owned();
     vec![secret.to_owned(), form_encoded, path_encoded, json]
 }
 
