@@ -1,8 +1,8 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use serde_json::Value;
 
-use super::{Finding, Fix, suggest::closest};
+use super::{Finding, Fix, suggest::Suggestions};
 use crate::{
     Document, Pointer,
     model::entries,
@@ -12,13 +12,16 @@ use crate::{
 pub(super) fn check(document: &Document) -> Vec<Finding> {
     let root = document.value();
     let references = references::collect(root);
+    let mut names = SiblingNames::new();
     let broken = references
         .iter()
-        .filter_map(|reference| check_reference(root, reference));
+        .filter_map(|reference| check_reference(root, reference, &mut names));
     broken.chain(unused_schemas(root, &references)).collect()
 }
 
-fn check_reference(root: &Value, reference: &Reference) -> Option<Finding> {
+type SiblingNames<'a> = HashMap<Pointer, Suggestions<'a>>;
+
+fn check_reference<'a>(root: &'a Value, reference: &Reference, names: &mut SiblingNames<'a>) -> Option<Finding> {
     let at = reference.written_at.clone();
     let written = &reference.written;
     if reference.is_external() {
@@ -40,10 +43,15 @@ fn check_reference(root: &Value, reference: &Reference) -> Option<Finding> {
     if references::exists(root, &target) {
         return None;
     }
-    Some(broken_reference(root, reference, &target))
+    Some(broken_reference(root, reference, &target, names))
 }
 
-fn broken_reference(root: &Value, reference: &Reference, target: &Pointer) -> Finding {
+fn broken_reference<'a>(
+    root: &'a Value,
+    reference: &Reference,
+    target: &Pointer,
+    names: &mut SiblingNames<'a>,
+) -> Finding {
     let at = reference.written_at.clone();
     let name = target.last().unwrap_or_default();
     let parent = target.parent().unwrap_or_default();
@@ -51,8 +59,10 @@ fn broken_reference(root: &Value, reference: &Reference, target: &Pointer) -> Fi
         Some(kind) => format!("Can't find {kind} {name}."),
         None => format!("Can't find {}.", reference.written),
     };
-    let siblings = entries(parent.lookup(root)).map(|(key, _)| key.as_str());
-    let Some(suggestion) = closest(name, siblings) else {
+    let siblings = names
+        .entry(parent.clone())
+        .or_insert_with(|| Suggestions::new(entries(parent.lookup(root)).map(|(key, _)| key.as_str())));
+    let Some(suggestion) = siblings.closest(name) else {
         return Finding::error(at, missing);
     };
     let corrected = reference.with_target(&parent.child(suggestion));

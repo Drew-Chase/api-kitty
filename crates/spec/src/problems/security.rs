@@ -1,4 +1,4 @@
-use super::{Finding, Fix, suggest::closest};
+use super::{Finding, Fix, suggest::Suggestions};
 use crate::{
     Document, Pointer,
     model::{entries, security_requirement_lists},
@@ -6,9 +6,9 @@ use crate::{
 
 pub(super) fn check(document: &Document) -> Vec<Finding> {
     let root = document.value();
-    let known: Vec<_> = entries(root.pointer("/components/securitySchemes"))
-        .map(|(name, _)| name.as_str())
-        .collect();
+    let schemes = root.pointer("/components/securitySchemes");
+    let is_known = |name: &str| schemes.and_then(|schemes| schemes.get(name)).is_some();
+    let mut suggestions = Suggestions::new(entries(schemes).map(|(name, _)| name.as_str()));
     security_requirement_lists(root)
         .into_iter()
         .flat_map(|(at, requirements)| {
@@ -17,14 +17,14 @@ pub(super) fn check(document: &Document) -> Vec<Finding> {
                 entries(Some(requirement)).map(move |(name, _)| (at.child(name), name.as_str()))
             })
         })
-        .filter(|(_, name)| !known.contains(name))
-        .map(|(at, name)| unknown_scheme(at, name, &known))
+        .filter(|(_, name)| !is_known(name))
+        .map(|(at, name)| unknown_scheme(at, name, suggestions.closest(name)))
         .collect()
 }
 
-fn unknown_scheme(at: Pointer, name: &str, known: &[&str]) -> Finding {
+fn unknown_scheme(at: Pointer, name: &str, suggestion: Option<&str>) -> Finding {
     let missing = format!("Can't find security scheme {name}.");
-    match closest(name, known.iter().copied()) {
+    match suggestion {
         Some(suggestion) => {
             let fix = Fix::rename("Fix", at.clone(), suggestion);
             Finding::error(at, format!("{missing} Did you mean {suggestion}?")).with_fix(Some(fix))
