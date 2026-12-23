@@ -2,8 +2,8 @@ use std::ops::Range;
 
 #[derive(Debug)]
 pub(super) struct Splice {
-    range: Range<usize>,
-    text: String,
+    pub range: Range<usize>,
+    pub text: String,
 }
 
 impl Splice {
@@ -24,7 +24,7 @@ impl Splice {
 }
 
 pub(super) fn apply(text: &str, mut splices: Vec<Splice>) -> Option<String> {
-    splices.sort_by_key(|splice| splice.range.start);
+    splices.sort_by_key(|splice| (splice.range.start, splice.range.end));
     let mut result = String::with_capacity(text.len());
     let mut copied = 0;
     for splice in splices {

@@ -111,3 +111,20 @@ fn a_large_spec_stays_quick() {
     assert_eq!(document.problems().len(), 2_000);
     assert!(started.elapsed() < Duration::from_secs(20));
 }
+
+#[test]
+fn many_broken_references_stay_quick() {
+    let paths: String = (0..1_500)
+        .map(|index| format!("  /a{index}: {{x: {{$ref: '#/components/schemas/Thing{index}'}}, y: {{$ref: '#/components/schemas/ErrorResponse'}}}}\n"))
+        .collect();
+    let schemas: String = (0..1_500)
+        .map(|index| format!("    Object{index}: {{type: object}}\n"))
+        .collect();
+    let text = format!("openapi: 3.0.0\npaths:\n{paths}components:\n  schemas:\n    ErrorRespons: {{}}\n{schemas}");
+    let document = Document::parse(text, Format::Yaml).unwrap();
+    let started = Instant::now();
+    let problems = document.problems();
+    assert!(started.elapsed() < Duration::from_secs(3), "{:?}", started.elapsed());
+    let suggested = problems.iter().filter(|problem| problem.fix.is_some());
+    assert_eq!(suggested.count(), 1_500);
+}

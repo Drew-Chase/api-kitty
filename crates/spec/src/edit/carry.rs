@@ -2,6 +2,7 @@ use super::{
     Layout, Node,
     block::{first_attached_comment, insert_lines, owned_end},
     locate::Place,
+    order::Spot,
     quoting,
     splice::Splice,
     style::Style,
@@ -34,7 +35,13 @@ pub(super) fn copy(source: &str, style: &Style, from: &Place, target: &Node, key
         last,
         column + wrappers.len() * style.step,
     )?);
-    Some(vec![insert_lines(source, style, target, target.children.len(), &lines)])
+    Some(vec![insert_lines(
+        source,
+        style,
+        target,
+        Spot::After(target.children.len() - 1),
+        &lines,
+    )])
 }
 
 fn entry_lines(source: &str, style: &Style, child: &Child, key: &str, column: usize) -> Option<Vec<String>> {

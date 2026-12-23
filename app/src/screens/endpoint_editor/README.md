@@ -15,8 +15,8 @@ after every change. Neither keeps its own copy of the endpoint.
 - **Shared components.** The form edits the component itself and says so. In OpenAPI 3.1
   a summary or description written beside the `$ref` is edited there instead.
 - **Path-level parameters.** They are listed with the endpoint's own, except those the
-  endpoint replaces. Moving an endpoint off a path that others still use leaves them
-  behind, and the form says so.
+  endpoint replaces. An endpoint moved to a new path takes them along. One moved to a path
+  that is already in the spec leaves them behind, and the form says so.
 - **Changing a type.** Limits such as `enum` or `minLength` stay, because removing them
   silently would lose work.
 - **Preview line numbers.** They are the numbers in the file. They skip the path's other

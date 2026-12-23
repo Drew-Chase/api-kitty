@@ -148,3 +148,20 @@ fn a_swagger_file_pasted_into_the_source_view_is_explained() {
     document.set_text("swagger: '2.0'\n");
     assert!(document.problems()[0].message.contains("Swagger 2"));
 }
+
+#[test]
+fn a_path_parameter_from_another_file_is_not_called_missing() {
+    let lists = [
+        ("", "\n      parameters: [{$ref: 'common.yaml#/id'}]"),
+        ("\n    parameters: [{$ref: 'common.yaml#/id'}]", ""),
+    ];
+    for (shared, own) in lists {
+        let text = format!(
+            "{HEAD}paths:\n  /a/{{id}}:{shared}\n    get:{own}\n      responses:\n        default: {{description: ok}}\n"
+        );
+        assert_eq!(
+            messages(&text),
+            ["common.yaml#/id is in another file, which API Kitten doesn't open."]
+        );
+    }
+}

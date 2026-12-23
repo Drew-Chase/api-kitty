@@ -64,7 +64,29 @@ fn means_something_in_yaml_1_1(text: &str) -> bool {
     let is_special_float = [".inf", "+.inf", ".nan"]
         .iter()
         .any(|word| text.eq_ignore_ascii_case(word));
-    is_boolean || looks_like_time_or_number || is_special_float
+    is_boolean
+        || looks_like_time_or_number
+        || is_special_float
+        || looks_like_grouped_number(text)
+        || has_radix_prefix(text)
+}
+
+fn looks_like_grouped_number(text: &str) -> bool {
+    text.starts_with(|first: char| first.is_ascii_digit() || "+.".contains(first))
+        && text.contains(['_', ','])
+        && text
+            .chars()
+            .all(|character| character.is_ascii_digit() || "_,.eE+-".contains(character))
+}
+
+fn has_radix_prefix(text: &str) -> bool {
+    let unsigned = text.strip_prefix(['+', '-']).unwrap_or(text).to_ascii_lowercase();
+    [("0b", 2), ("0o", 8), ("0x", 16)].into_iter().any(|(prefix, radix)| {
+        unsigned.strip_prefix(prefix).is_some_and(|digits| {
+            let is_digit = |character: char| character.is_digit(radix) || "_,".contains(character);
+            !digits.is_empty() && digits.chars().all(is_digit)
+        })
+    })
 }
 
 fn is_printable(character: char) -> bool {

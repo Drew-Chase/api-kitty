@@ -95,6 +95,7 @@ fn check_path_parameters(document: &Document, place: &OperationPlace) -> Vec<Fin
     let is_declared = |name: &str| declared.iter().any(|parameter| parameter.name == name);
     let undeclared = template_parameters(place.path)
         .filter(|name| !is_declared(name))
+        .filter(|_| !has_unreadable_parameter(document, place))
         .map(|name| undeclared_parameter(place, name));
     let is_in_path = |name: &str| template_parameters(place.path).any(|parameter| parameter == name);
     let unplaced = declared
@@ -108,6 +109,14 @@ fn check_path_parameters(document: &Document, place: &OperationPlace) -> Vec<Fin
             Finding::error(parameter.pointer.clone(), message)
         });
     undeclared.chain(unplaced).collect()
+}
+
+fn has_unreadable_parameter(document: &Document, place: &OperationPlace) -> bool {
+    [&place.path_item, &place.pointer].into_iter().any(|owner| {
+        let list = owner.child("parameters");
+        let count = items(document.get(&list)).len();
+        (0..count).any(|index| document.resolve(&list.child(index)).is_none())
+    })
 }
 
 fn undeclared_parameter(place: &OperationPlace, name: &str) -> Finding {

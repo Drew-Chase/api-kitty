@@ -7,14 +7,14 @@ use super::fields::Cause;
 use super::{EndpointEditorPanel, Section};
 use crate::screens::endpoint_editor::edits::responses;
 use crate::screens::endpoint_editor::field::FieldId;
-use crate::state::{OpenDocument, OperationKey};
-use crate::support::{SPEC, TestApp, at, book_visit, get_cat, wait};
+use crate::state::{OpenDocument, OperationKey, WorkspaceEvent};
+use crate::support::{SPEC, TestApp, at, book_visit, get_cat, record_events, wait};
 
 const PAUSE: Duration = Duration::from_millis(800);
 const SOURCE_DELAY: Duration = Duration::from_millis(300);
 
 struct Editor {
-    _app: TestApp,
+    app: TestApp,
     document: Entity<OpenDocument>,
     window: WindowHandle<EndpointEditorPanel>,
 }
@@ -27,11 +27,7 @@ impl Editor {
         let state = app.state.clone();
         let window = cx.add_window(|window, cx| EndpointEditorPanel::new(state, window, cx));
         cx.run_until_parked();
-        Self {
-            _app: app,
-            document,
-            window,
-        }
+        Self { app, document, window }
     }
 
     fn type_into(&self, id: FieldId, text: &str, cx: &mut TestAppContext) {
@@ -176,6 +172,26 @@ fn a_new_path_keeps_the_endpoint_open(cx: &mut TestAppContext) {
     editor.type_into(FieldId::Summary, "Still here", cx);
     editor.leave(FieldId::Summary, cx);
     assert!(editor.text(cx).contains("Still here"));
+}
+
+#[gpui_kit::test]
+fn only_a_move_to_a_used_path_leaves_shared_parameters_behind(cx: &mut TestAppContext) {
+    let text = SPEC.replace(
+        "  /cats/{catId}:\n",
+        "  /cats/{catId}:\n    parameters: [{ name: trace, in: header }]\n    delete: { responses: {} }\n",
+    );
+    for (path, stays_behind) in [("/kittens/{catId}", false), ("/visits", true)] {
+        let editor = Editor::open(&text, get_cat(), cx);
+        let events = record_events::<_, WorkspaceEvent>(&editor.app.state.workspace, cx);
+        editor.type_into(FieldId::Path, path, cx);
+        editor.leave(FieldId::Path, cx);
+        assert_eq!(
+            editor.text(cx).matches("name: trace").count(),
+            if stays_behind { 1 } else { 2 }
+        );
+        let is_warning = |event: &WorkspaceEvent| matches!(event, WorkspaceEvent::Notice(notice) if notice.message.contains("stayed there"));
+        assert_eq!(events.borrow().iter().any(is_warning), stays_behind, "{path}");
+    }
 }
 
 #[gpui_kit::test]

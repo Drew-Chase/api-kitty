@@ -1,7 +1,9 @@
 use serde_json::Value;
 
 use super::{
-    Child, Collection, quoting, render,
+    Child, Collection,
+    order::Spot,
+    quoting, render,
     splice::Splice,
     style::{Notation, Spacing, Style},
 };
@@ -38,7 +40,7 @@ pub(super) fn insert(
     source: &str,
     style: &Style,
     parent: &Collection,
-    index: usize,
+    spot: Spot,
     key: Option<&str>,
     value: &Value,
 ) -> Vec<Splice> {
@@ -59,9 +61,9 @@ pub(super) fn insert(
     } else {
         gap(style).to_owned()
     };
-    vec![match index {
-        0 => Splice::insert(first.start, format!("{written},{separator}")),
-        _ => Splice::insert(parent.children[index - 1].end(), format!(",{separator}{written}")),
+    vec![match spot {
+        Spot::Before(index) => Splice::insert(parent.children[index].start, format!("{written},{separator}")),
+        Spot::After(index) => Splice::insert(parent.children[index].end(), format!(",{separator}{written}")),
     }]
 }
 
