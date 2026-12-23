@@ -1,3 +1,5 @@
+use std::time::{Duration, Instant};
+
 use serde_json::json;
 
 use super::*;
@@ -44,4 +46,27 @@ fn nullable_only_applies_to_the_older_dialect() {
     let newer = crate::validate::validate(&root, &schema, &json!(null), Dialect::OpenApi3_1);
     assert!(older.is_empty());
     assert!(!newer.is_empty());
+}
+
+#[test]
+fn a_pattern_for_property_names_is_compiled_once() {
+    let root = json!({});
+    let keys = (0..10_000).map(|index| (format!("key_{index}"), json!(index)));
+    let instance: Value = keys.collect::<serde_json::Map<_, _>>().into();
+    let started = Instant::now();
+    for pattern in ["^[\\p{L}\\p{N}_-]{1,64}$", "^[a-z0-9]([-a-z0-9_]{0,61}[a-z0-9])?$"] {
+        let schema = json!({"propertyNames": {"pattern": pattern}});
+        assert!(crate::validate::validate(&root, &schema, &instance, Dialect::OpenApi3_1).is_empty());
+    }
+    assert!(started.elapsed() < Duration::from_secs(5), "{:?}", started.elapsed());
+}
+
+#[test]
+fn names_and_values_can_share_a_pattern() {
+    let root = json!({});
+    let text = json!({"pattern": "^[a-z]+$"});
+    let schema = json!({"propertyNames": text, "additionalProperties": text});
+    let instance = json!({"good": "good", "Bad": "good", "fine": "Bad"});
+    let violations = crate::validate::validate(&root, &schema, &instance, Dialect::OpenApi3_1);
+    assert_eq!(violations.len(), 2);
 }

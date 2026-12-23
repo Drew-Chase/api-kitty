@@ -1,4 +1,5 @@
 use std::collections::{BTreeSet, HashMap};
+use std::rc::Rc;
 
 use regex::Regex;
 use serde_json::Value;
@@ -45,7 +46,7 @@ pub(super) struct Session<'a> {
     budget: usize,
     complete: bool,
     missing_references: BTreeSet<String>,
-    patterns: HashMap<String, Option<Regex>>,
+    patterns: HashMap<String, Option<Rc<Regex>>>,
 }
 
 impl<'a> Session<'a> {
@@ -241,18 +242,22 @@ impl<'a> Session<'a> {
         let mut session = Session::new(self.root, self.dialect, self.direction, &name);
         session.budget = self.budget;
         session.limit = 1;
+        session.patterns = std::mem::take(&mut self.patterns);
         session.evaluate(schema, &name);
+        self.patterns = std::mem::take(&mut session.patterns);
         self.budget = session.budget;
         self.complete &= session.complete;
         self.missing_references.append(&mut session.missing_references);
         session.found.is_empty()
     }
 
-    pub(super) fn pattern(&mut self, source: &str) -> Option<Regex> {
-        self.patterns
-            .entry(source.to_owned())
-            .or_insert_with(|| pattern::compile(source))
-            .clone()
+    pub(super) fn pattern(&mut self, source: &str) -> Option<Rc<Regex>> {
+        if let Some(known) = self.patterns.get(source) {
+            return known.clone();
+        }
+        let compiled = pattern::compile(source).map(Rc::new);
+        self.patterns.insert(source.to_owned(), compiled.clone());
+        compiled
     }
 
     pub(super) fn schemas_for_current_instance(&self) -> impl Iterator<Item = &'a Value> + '_ {
