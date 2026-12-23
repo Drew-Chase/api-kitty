@@ -3,7 +3,7 @@ use std::time::Duration;
 use gpui_kit::{
     AnyElement, App, Context, IntoElement, ParentElement, Styled, Task, Window, component::input::InputEvent, px,
 };
-use kitten_spec::{Document, Method, SpecError};
+use kitten_spec::{Document, Method, Pointer, SpecError};
 use kitten_ui::prelude::*;
 use serde_json::Value;
 
@@ -284,13 +284,9 @@ impl EndpointEditorPanel {
             .model
             .as_ref()
             .is_some_and(|model| has_path_parameters(&model.parameters));
-        let operations = &self.document.as_ref()?.read(cx).outline().operations;
-        let has_neighbors = operations
-            .iter()
-            .filter(|operation| operation.path == from.path)
-            .count()
-            > 1;
-        (is_shared && has_neighbors && path != from.path).then(|| {
+        let target = Pointer::root().child("paths").child(path);
+        let joins_another_path = self.document.as_ref()?.read(cx).spec().get(&target).is_some();
+        (is_shared && joins_another_path && path != from.path).then(|| {
             format!(
                 "The parameters shared by {} stayed there. Add the ones {path} still needs.",
                 from.path
