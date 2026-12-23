@@ -15,6 +15,9 @@ Set `APPIMAGE_EXTRACT_AND_RUN=1` where FUSE is missing.
 
 ## Releases
 
+The app updates itself from these releases, so the package names, `SHA256SUMS.txt` and the setup program's `/UPDATE`
+option have to stay as they are. `crates/update/README.md` says how each package updates.
+
 Pushing a tag `vX.Y.Z` runs `.github/workflows/release.yml`, which publishes a GitHub release with an empty changelog
 and every package plus `SHA256SUMS.txt`. A version with a hyphen becomes a prerelease. Running the workflow by hand
 uploads the packages to the run and creates no release. `just publish <version>` makes the tag.

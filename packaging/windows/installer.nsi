@@ -1,6 +1,8 @@
 Unicode true
 
 !include "MUI2.nsh"
+!include "FileFunc.nsh"
+!include "LogicLib.nsh"
 
 !define APP_NAME "API Kitten"
 !define APP_EXE "api-kitten.exe"
@@ -26,10 +28,16 @@ VIAddVersionKey "ProductVersion" "${APP_VERSION}"
 !define MUI_UNICON "${SOURCE_DIR}\api-kitten.ico"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${APP_EXE}"
 
+Var IsUpdating
+
+!define MUI_PAGE_CUSTOMFUNCTION_PRE SkipWhenUpdating
 !insertmacro MUI_PAGE_WELCOME
+!define MUI_PAGE_CUSTOMFUNCTION_PRE SkipWhenUpdating
 !insertmacro MUI_PAGE_LICENSE "${SOURCE_DIR}\LICENSE"
+!define MUI_PAGE_CUSTOMFUNCTION_PRE SkipWhenUpdating
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
+!define MUI_PAGE_CUSTOMFUNCTION_PRE SkipWhenUpdating
 !insertmacro MUI_PAGE_FINISH
 
 !insertmacro MUI_UNPAGE_CONFIRM
@@ -37,7 +45,43 @@ VIAddVersionKey "ProductVersion" "${APP_VERSION}"
 
 !insertmacro MUI_LANGUAGE "English"
 
+Function .onInit
+  StrCpy $IsUpdating 0
+  ${GetParameters} $0
+  ClearErrors
+  ${GetOptions} $0 "/UPDATE" $1
+  ${IfNot} ${Errors}
+    StrCpy $IsUpdating 1
+    SetAutoClose true
+  ${EndIf}
+FunctionEnd
+
+Function SkipWhenUpdating
+  ${If} $IsUpdating == 1
+    Abort
+  ${EndIf}
+FunctionEnd
+
+Function WaitForAppToClose
+  ${IfNot} ${FileExists} "$INSTDIR\${APP_EXE}"
+    Return
+  ${EndIf}
+  DetailPrint "Waiting for ${APP_NAME} to close"
+  ${For} $0 1 60
+    ClearErrors
+    FileOpen $1 "$INSTDIR\${APP_EXE}" a
+    ${IfNot} ${Errors}
+      FileClose $1
+      Return
+    ${EndIf}
+    Sleep 500
+  ${Next}
+FunctionEnd
+
 Section "Install"
+  ${If} $IsUpdating == 1
+    Call WaitForAppToClose
+  ${EndIf}
   SetOutPath "$INSTDIR"
   File "${SOURCE_DIR}\${APP_EXE}"
   File "${SOURCE_DIR}\LICENSE"
@@ -57,6 +101,10 @@ Section "Install"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "QuietUninstallString" '"$INSTDIR\uninstall.exe" /S'
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoModify" 1
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoRepair" 1
+
+  ${If} $IsUpdating == 1
+    Exec '"$INSTDIR\${APP_EXE}"'
+  ${EndIf}
 SectionEnd
 
 Section "Uninstall"
