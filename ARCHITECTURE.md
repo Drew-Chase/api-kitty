@@ -9,7 +9,7 @@ One Cargo workspace. Libraries never depend on the app, and only `ui` and `app` 
 | `crates/contract` | `kitten_contract` | JSON Schema: checking responses against the spec, making examples |
 | `crates/import` | `kitten_import` | Finding Bruno, Postman and Insomnia collections and turning them into documents |
 | `crates/http` | `kitten_http` | Sending requests: cancel, timeouts, limits, timing |
-| `crates/storage` | `kitten_storage` | Local app data: settings, recent files, history, layouts, secrets |
+| `crates/storage` | `kitten_storage` | Local app data: settings, window placement, recent files, history, layouts, secrets |
 | `crates/update` | `kitten_update` | Finding new versions on GitHub and installing them |
 | `crates/ui` | `kitten_ui` | Theme, fonts, pixel drawing, icons, mascot, controls |
 | `tools/packager` | `packager` | Icons and staging for installers and packages |
@@ -192,6 +192,8 @@ impl Storage {
     pub fn open_at(root: PathBuf, secrets: Arc<dyn SecretStore>) -> Result<Self, StorageError>;
     pub fn settings(&self) -> Settings;
     pub fn save_settings(&self, settings: &Settings) -> Result<(), StorageError>;
+    pub fn window(&self) -> Option<WindowPlacement>;
+    pub fn save_window(&self, window: &WindowPlacement) -> Result<(), StorageError>;
     pub fn recent_files(&self) -> Vec<RecentFile>;
     pub fn remember_file(&self, path: &Path, title: &str) -> Result<(), StorageError>;
     pub fn forget_file(&self, path: &Path) -> Result<(), StorageError>;
@@ -216,6 +218,8 @@ pub trait SecretStore: Send + Sync { fn get(&self, key: &SecretKey) -> Result<Op
 pub struct SecretKey { pub spec: SpecKey, pub scheme: String, pub field: String }
 pub struct Settings { pub theme: ThemeChoice, pub interface_font: InterfaceFont, pub code_font_size: u16, pub reduce_motion: bool, pub show_mascot: bool, pub request_timeout_seconds: u64, pub follow_redirects: bool, pub verify_tls: bool, pub check_for_updates: bool }
 pub enum ThemeChoice { System, Dark, Light }
+pub struct WindowPlacement { pub state: WindowState, pub x: f32, pub y: f32, pub width: f32, pub height: f32, pub display: Option<Uuid> }
+pub enum WindowState { Normal, Maximized, Fullscreen }
 pub enum InterfaceFont { Pixel, ClearMono, System }
 pub struct RecentFile { pub path: PathBuf, pub title: String, pub opened_at: jiff::Timestamp, pub endpoint_count: Option<u32> }
 pub struct HistoryEntry { pub id: Uuid, pub sent_at: jiff::Timestamp, pub method: String, pub path: String, pub server: String, pub status: Option<u16>, pub error: Option<String>, pub elapsed_ms: u64 }

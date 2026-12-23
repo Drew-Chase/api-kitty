@@ -9,6 +9,7 @@ mod secrets;
 mod settings;
 mod spec_key;
 mod storage;
+mod window;
 
 pub use data_dir::DATA_DIR_VARIABLE;
 pub use error::StorageError;
@@ -20,3 +21,4 @@ pub use settings::{InterfaceFont, Settings, ThemeChoice};
 pub use spec_key::SpecKey;
 pub use storage::Storage;
 pub use uuid::Uuid;
+pub use window::{WindowPlacement, WindowState};

@@ -1,6 +1,6 @@
 # kitten_storage
 
-Local app data for API Kitten: settings, recent files, request history, panel layouts,
+Local app data for API Kitten: settings, window placement, recent files, request history, panel layouts,
 request drafts and secrets. Nothing here is ever written to a spec.
 
 ## Where the data is
@@ -10,6 +10,7 @@ variable moves the files only; `Storage::open` still uses the system keychain.
 
 ```
 settings.json
+window.json
 recent.json
 history/<spec key>.json
 drafts/<spec key>.json
