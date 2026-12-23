@@ -38,7 +38,7 @@ impl Workbench {
         };
         let arrangement = self.arrangement_with_requests(arrangement, cx);
         let layout = self.dock_layout(&arrangement, window, cx);
-        let area = dock_area(view.name(), None, window, cx);
+        let area = dock_area(view.name(), None, self.tab_menus(cx), window, cx);
         area.update(cx, |area, cx| {
             area.set_center_emptiable(true, window, cx);
             area.set_center(layout, window, cx);

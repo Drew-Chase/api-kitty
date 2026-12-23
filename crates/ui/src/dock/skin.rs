@@ -12,7 +12,7 @@ use gpui_kit::{
     px,
 };
 
-use super::{drop_preview::drop_preview, tab_bar::tab_bar};
+use super::{drop_preview::drop_preview, tab_bar::tab_bar, tab_menu::TabMenus};
 use crate::{
     pixel::{PixelBox, STROKE},
     theme::ThemeContext,
@@ -22,11 +22,12 @@ const GRIP_LENGTH: f32 = 24.;
 
 pub(super) struct DockSkin {
     area: WeakEntity<DockArea>,
+    menus: TabMenus,
 }
 
 impl DockSkin {
-    pub(super) fn shared(area: WeakEntity<DockArea>) -> Rc<dyn DockAreaRenderer> {
-        Rc::new(Self { area })
+    pub(super) fn shared(area: WeakEntity<DockArea>, menus: TabMenus) -> Rc<dyn DockAreaRenderer> {
+        Rc::new(Self { area, menus })
     }
 }
 
@@ -60,12 +61,14 @@ impl DockAreaRenderer for DockSkin {
     fn tab_group_renderer(&self) -> Rc<dyn TabGroupRenderer> {
         Rc::new(TabGroupSkin {
             area: self.area.clone(),
+            menus: self.menus.clone(),
         })
     }
 }
 
 struct TabGroupSkin {
     area: WeakEntity<DockArea>,
+    menus: TabMenus,
 }
 
 impl TabGroupRenderer for TabGroupSkin {
@@ -82,7 +85,7 @@ impl TabGroupRenderer for TabGroupSkin {
     }
 
     fn render_tab_bar(&self, group: &TabGroupContext, window: &mut Window, cx: &mut App) -> AnyElement {
-        tab_bar(group, &self.area, window, cx)
+        tab_bar(group, &self.area, &self.menus, window, cx)
     }
 
     fn render_active_panel(&self, panel: AnyView, _: &TabGroupContext, _: &mut Window, _: &mut App) -> AnyElement {

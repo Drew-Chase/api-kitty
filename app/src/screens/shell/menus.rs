@@ -2,11 +2,9 @@ use gpui_kit::{Action, App, Context, Entity, Keystroke, SharedString, component:
 use kitten_ui::{dock::WindowEdge, prelude::*};
 
 use super::Shell;
-use super::workbench::PanelKind;
 use crate::commands::{
     self, CancelRequest, CloseSpec, Command, NewEndpoint, NewSpec, OpenPalette, OpenSettings, OpenSpec, Quit, Redo,
-    ResetLayout, SaveSpec, SaveSpecAs, SendRequest, ToggleDocs, ToggleEndpoints, ToggleHistory, ToggleProblems,
-    ToggleResponse, Undo,
+    ResetLayout, SaveSpec, SaveSpecAs, SendRequest, Undo,
 };
 use crate::state::{OpenDocument, View, Workspace};
 
@@ -114,31 +112,20 @@ impl Shell {
                 .disabled(!context.has_document)
                 .on_select(move |_, _, cx| workspace.update(cx, |workspace, cx| workspace.show_view(view, cx)))
         });
-        let menu = Menu::new().items(views).separator();
-        let menu = menu.items(self.panel_items(context, cx)).separator();
+        let menu = Menu::new().heading("Go to").items(views).separator();
+        let menu = menu.heading("Panels").items(self.panel_items(context, cx)).separator();
         self.with_docking(menu, context, cx)
             .item(context.document_item("Reset panel layout", ResetLayout, cx))
     }
 
-    fn panel_items(&self, context: &MenuContext, cx: &App) -> [MenuItem; 5] {
-        let workbench = self.workbench.read(cx);
-        let items = [
-            (
-                context.document_item("Endpoints", ToggleEndpoints, cx),
-                PanelKind::Explorer,
-            ),
-            (
-                context.document_item("Response", ToggleResponse, cx),
-                PanelKind::Response,
-            ),
-            (context.document_item("Docs", ToggleDocs, cx), PanelKind::Docs),
-            (context.document_item("History", ToggleHistory, cx), PanelKind::History),
-            (
-                context.document_item("Problems", ToggleProblems, cx),
-                PanelKind::Problems,
-            ),
-        ];
-        items.map(|(item, kind)| item.checked(context.has_document && workbench.is_shown(kind)))
+    fn panel_items(&self, context: &MenuContext, cx: &App) -> Vec<MenuItem> {
+        let items = self.workbench.read(cx).panel_items(&self.workbench.downgrade());
+        let has_document = context.has_document;
+        let items = items.into_iter().map(|item| match has_document {
+            true => item,
+            false => item.checked(false).disabled(true),
+        });
+        items.collect()
     }
 
     fn with_docking(&self, menu: Menu, context: &MenuContext, cx: &App) -> Menu {

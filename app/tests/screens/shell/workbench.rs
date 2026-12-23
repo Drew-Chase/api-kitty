@@ -13,6 +13,11 @@ impl Workbench {
         self.view
     }
 
+    pub fn is_shown(&self, kind: PanelKind) -> bool {
+        let stage = self.stages.get(&self.view);
+        stage.is_some_and(|stage| stage.arrangement.shows(&Slot::Panel(kind)))
+    }
+
     pub fn tab_names(&self, cx: &App) -> Vec<String> {
         let arrangement = &self.stages[&self.view].arrangement;
         arrangement.slots().map(|slot| self.name(slot, cx)).collect()

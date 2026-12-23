@@ -22,6 +22,18 @@ The window frame, the dock layouts and the dialogs that sit above them.
   Those tabs reopen only for the same spec, and only if the operation still exists.
   Anything else in the file that does not fit the view means the default layout is used.
 
+## Hiding and showing panels
+
+- Every view has panels it cannot lose (the request tabs, the endpoint editor, the schema, the source, the servers).
+  Everything else can be hidden: the five tool panels in any view, and each view's own second panel.
+- There are four ways to hide or show a panel, and they all end in the workbench: the button on the tab, a right-click
+  on the tab, the menu at the end of the tab bar, and the View menu. The panel lists in those menus are the same list.
+- A tick in the list means the panel has a tab in this view, even when another tab is in front of it. Choosing a
+  ticked panel hides it. The shortcuts differ on purpose: they bring a panel that is behind another to the front
+  first, and hide it only when it is already in front.
+- The first time a panel is hidden from its tab, a toast says how to get it back.
+- Tab menus change the layout one step later, because the dock that drew the menu is rebuilt by the change.
+
 ## Focus
 
 GPUI sends an action with nothing focused to the root of the window, above the shell. The

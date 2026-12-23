@@ -59,6 +59,18 @@ fn hidden_and_added_optional_panels_are_accepted() {
 }
 
 #[test]
+fn the_second_panel_of_a_view_may_be_hidden_but_belongs_to_that_view_only() {
+    let schemas = default_layout(View::Schemas);
+    let without_example = schemas.clone().without(Example).unwrap();
+    assert_eq!(restore(View::Schemas, without_example.clone()), Some(without_example));
+    assert_eq!(restore(View::Schemas, schemas.without(Schema).unwrap()), None);
+    assert_eq!(
+        restore(View::Send, default_layout(View::Send).with_edge(Side::Right, Example)),
+        None
+    );
+}
+
+#[test]
 fn other_versions_and_unknown_panels_are_refused() {
     let mut saved = write_layout(None, default_layout(View::Send)).unwrap();
     saved["version"] = json!(VERSION + 1);

@@ -5,6 +5,7 @@ mod no_request;
 mod panels;
 mod requests;
 mod stage;
+mod tab_menus;
 
 use std::collections::HashMap;
 
@@ -16,7 +17,7 @@ use kitten_ui::dock::{WindowEdge, dock_to_edge};
 
 use crate::state::{AppState, ChangeOrigin, DocumentEvent, OpenDocument, View, Workspace, WorkspaceEvent};
 use arrangement::Slot;
-use layouts::{RestoredLayout, default_layout, read_layout, with_panel};
+use layouts::{RestoredLayout, default_layout, kinds, read_layout, with_panel};
 use panels::PanelHandle;
 use requests::RequestTab;
 use stage::Stage;
@@ -35,6 +36,8 @@ pub struct Workbench {
     stages: HashMap<View, Stage>,
     focused: Option<PanelId>,
     last_request: Option<PanelId>,
+    shortcuts: HashMap<PanelKind, SharedString>,
+    has_explained_hiding: bool,
     _subscriptions: [Subscription; 2],
 }
 
@@ -55,6 +58,8 @@ impl Workbench {
             stages: HashMap::new(),
             focused: None,
             last_request: None,
+            shortcuts: tab_menus::shortcuts(),
+            has_explained_hiding: false,
             _subscriptions: subscriptions,
         };
         workbench.panel(PanelKind::Source, window, cx);
@@ -147,21 +152,24 @@ impl Workbench {
         }
     }
 
-    pub fn is_shown(&self, kind: PanelKind) -> bool {
+    pub fn is_open(&self, kind: PanelKind) -> bool {
         let stage = self.stages.get(&self.view);
-        stage.is_some_and(|stage| stage.arrangement.shows(&Slot::Panel(kind)))
+        stage.is_some_and(|stage| stage.arrangement.contains(kind))
+    }
+
+    pub fn set_open(&mut self, kind: PanelKind, open: bool, window: &mut Window, cx: &mut Context<Self>) {
+        match (self.is_open(kind), open) {
+            (true, false) => self.hide(kind, window, cx),
+            (false, true) => self.toggle(kind, window, cx),
+            _ => {}
+        }
     }
 
     pub fn toggle(&mut self, kind: PanelKind, window: &mut Window, cx: &mut Context<Self>) {
         let view = self.view;
         let Some(current) = self.capture(view, cx) else { return };
         if current.shows(&Slot::Panel(kind)) {
-            if let Some(rest) = current.clone().without(kind) {
-                if let Some(stage) = self.stages.get_mut(&view) {
-                    stage.before_hiding.insert(kind, current);
-                }
-                self.rebuild(view, rest, window, cx);
-            }
+            self.hide_in(current, kind, window, cx);
             return;
         }
         if !current.contains(kind) {
@@ -170,6 +178,35 @@ impl Workbench {
             self.rebuild(view, with_panel(&current, kind, &remembered), window, cx);
         }
         self.show_panel(kind, window, cx);
+    }
+
+    pub fn hide(&mut self, kind: PanelKind, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(current) = self.capture(self.view, cx) {
+            self.hide_in(current, kind, window, cx);
+        }
+    }
+
+    fn hide_in(
+        &mut self,
+        current: arrangement::Arrangement,
+        kind: PanelKind,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let view = self.view;
+        let Some(rest) = current.clone().without(kind).filter(|_| current.contains(kind)) else {
+            return;
+        };
+        if let Some(stage) = self.stages.get_mut(&view) {
+            stage.before_hiding.insert(kind, current);
+        }
+        self.rebuild(view, rest, window, cx);
+    }
+
+    pub fn offered_panels(&self) -> Vec<PanelKind> {
+        let of_this_view = kinds(&default_layout(self.view)).into_iter();
+        let extra = of_this_view.filter(|kind| kind.can_hide() && !kind.is_tool());
+        PanelKind::TOOLS.into_iter().chain(extra).collect()
     }
 
     fn show_panel(&mut self, kind: PanelKind, window: &mut Window, cx: &mut Context<Self>) {

@@ -87,7 +87,7 @@ pub struct Docking {
 
 impl Docking {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let area = dock::dock_area("gallery", Some(1), window, cx);
+        let area = dock::dock_area("gallery", Some(1), dock::TabMenus::new(), window, cx);
         let layout = sample_layout(cx);
         area.update(cx, |area, cx| area.set_center(layout, window, cx));
         Self {

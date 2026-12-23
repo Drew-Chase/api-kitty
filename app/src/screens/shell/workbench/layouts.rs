@@ -91,7 +91,7 @@ fn fits(layout: &Arrangement, view: View) -> bool {
     };
     let found = kinds(&together);
     let expected = kinds(&default_layout(view));
-    let belongs = |kind: &PanelKind| kind.can_hide() || expected.contains(kind);
+    let belongs = |kind: &PanelKind| kind.is_tool() || expected.contains(kind);
     let has_required = expected.iter().all(|kind| kind.can_hide() || found.contains(kind));
     has_required && found.iter().all(belongs)
 }
@@ -102,7 +102,7 @@ fn has_repeated_slot(layout: &Arrangement) -> bool {
     positions.any(|(index, slot)| slots[..index].contains(slot))
 }
 
-fn kinds(layout: &Arrangement) -> Vec<PanelKind> {
+pub fn kinds(layout: &Arrangement) -> Vec<PanelKind> {
     layout.slots().filter_map(kind_of).collect()
 }
 

@@ -3,7 +3,7 @@ use std::{cell::Cell, rc::Rc};
 use gpui_kit::{
     Anchor, AnyElement, App, Bounds, Context, ElementId, Entity, FocusHandle, Hsla, InteractiveElement, IntoElement,
     KeyDownEvent, MouseButton, MouseDownEvent, ParentElement, Pixels, Point, RenderOnce, Role, ScrollHandle,
-    SharedString, StatefulInteractiveElement, Styled, TestSupportExt, Window,
+    SharedString, StatefulInteractiveElement, StyleRefinement, Styled, TestSupportExt, Window,
     base::{POPUP_PRIORITY, Popup, Positioner},
     canvas, deferred, div, point,
     prelude::FluentBuilder,
@@ -585,6 +585,7 @@ type MenuBuilder = Rc<dyn Fn(&mut Window, &mut App) -> Menu>;
 pub struct ContextMenu {
     id: ElementId,
     build: MenuBuilder,
+    style: StyleRefinement,
     children: Vec<AnyElement>,
 }
 
@@ -593,8 +594,15 @@ impl ContextMenu {
         Self {
             id: id.into(),
             build: Rc::new(build),
+            style: StyleRefinement::default(),
             children: Vec::new(),
         }
+    }
+}
+
+impl Styled for ContextMenu {
+    fn style(&mut self) -> &mut StyleRefinement {
+        &mut self.style
     }
 }
 
@@ -615,8 +623,9 @@ impl RenderOnce for ContextMenu {
             deferred(Positioner::corner(Anchor::TopLeft, position).occlude().child(panel)).with_priority(POPUP_PRIORITY)
         });
         let (by_mouse, by_key, measured) = (flyout.clone(), flyout, bounds.clone());
-        div()
-            .id(self.id)
+        let mut area = div();
+        *area.style() = self.style;
+        area.id(self.id)
             .relative()
             .on_mouse_down(MouseButton::Right, move |event: &MouseDownEvent, window, cx| {
                 cx.stop_propagation();

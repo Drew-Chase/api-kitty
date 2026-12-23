@@ -285,7 +285,7 @@ impl PanelFace for RequestPanel {
 }
 
 dock::register_face::<RequestPanel>(cx);
-let area = dock::dock_area("endpoints", Some(1), window, cx);
+let area = dock::dock_area("endpoints", Some(1), TabMenus::new(), window, cx);
 let stage = cx.new(|cx| DockStage::new(area.clone(), cx));
 ```
 
@@ -297,6 +297,18 @@ Notify the area when a title or the unsaved state changes, because the tab is dr
 `area.update(cx, |_, cx| cx.notify())`.
 
 The menu at the end of each tab bar can zoom, split and dock to an edge, so everything works without dragging.
+A right-click on a tab, or the Menu key while it has the focus, opens the same menu for that tab.
+
+The app decides what can be hidden and what else the menus list, through `TabMenus`:
+
+```rust
+TabMenus::new()
+    .hide(|panel, cx| can_hide(panel, cx).then(|| hide_it(panel)))
+    .more(|cx| Menu::new().heading("Panels").items(panel_items(cx)))
+```
+
+A tab whose panel can be hidden gets a "Hide" button, shown while the tab is active or under the pointer, a "Hide"
+item in both menus, and hides on a middle click. `RailButton::caption` adds a word under the icon.
 Double-clicking a tab zooms, and clicking it with the middle button closes it.
 
 ## Fonts and bold text

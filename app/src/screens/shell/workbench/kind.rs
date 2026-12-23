@@ -23,11 +23,40 @@ pub enum PanelKind {
 }
 
 impl PanelKind {
+    pub const TOOLS: [Self; 5] = [
+        Self::Explorer,
+        Self::Response,
+        Self::Docs,
+        Self::History,
+        Self::Problems,
+    ];
+
+    pub fn title(self) -> &'static str {
+        match self {
+            Self::Explorer => "Endpoints",
+            Self::Requests => "Request",
+            Self::Response => "Response",
+            Self::Docs => "Docs",
+            Self::History => "History",
+            Self::Problems => "Problems",
+            Self::EndpointEditor => "Endpoint",
+            Self::SpecPreview => "Spec preview",
+            Self::Schemas => "Schemas",
+            Self::Schema => "Schema",
+            Self::Example => "Example",
+            Self::Source => "Source",
+            Self::Form => "Form",
+            Self::Servers => "Servers",
+            Self::Auth => "Auth",
+        }
+    }
+
+    pub fn is_tool(self) -> bool {
+        Self::TOOLS.contains(&self)
+    }
+
     pub fn can_hide(self) -> bool {
-        matches!(
-            self,
-            Self::Explorer | Self::Response | Self::Docs | Self::History | Self::Problems
-        )
+        self.is_tool() || matches!(self, Self::SpecPreview | Self::Example | Self::Form | Self::Auth)
     }
 
     pub fn side(self) -> Side {
