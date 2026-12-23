@@ -1,0 +1,77 @@
+meta {
+  name: Clean
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseURI}}/box/:id/clean?deep=1
+  body: json
+  auth: inherit
+}
+
+params:query {
+  deep: 1
+  ~slow: yes
+}
+
+params:path {
+  id: {{boxId}}
+}
+
+headers {
+  @description('Where the call comes from')
+  X-Source: kitten
+  ~X-Trace: abc
+}
+
+body:json {
+  {
+    "scoop": {
+      "size": 3
+    },
+    "secret": "PLANTED-body"
+  }
+}
+
+script:pre-request {
+  if (a) {
+    b()
+  }
+}
+
+docs {
+  Cleans the box.
+
+  - twice
+}
+
+example {
+  name: Clean
+  description: It worked
+
+  request: {
+    url: {{baseURI}}/box/1/clean
+    method: POST
+  }
+
+  response: {
+    headers: {
+      content-type: application/json
+    }
+
+    status: {
+      code: 201
+      text: Created
+    }
+
+    body: {
+      type: json
+      content: '''
+        {
+          "clean": true
+        }
+      '''
+    }
+  }
+}

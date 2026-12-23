@@ -1,0 +1,24 @@
+opencollection: 1.0.0
+info:
+  name: Whisker Café
+  version: 2.1.0
+request:
+  auth:
+    type: bearer
+    token: "{{sessionThing}}"
+  headers:
+    - name: X-Client
+      value: kitten
+  variables:
+    - name: baseUrl
+      value: http://localhost:3000/api
+    - name: baseUrl
+      value: https://test.whisker.example/api
+      disabled: true
+    - name: sessionThing
+      value: PLANTED-session-value
+docs: Orders for cats. The old key was PLANTED-session-value.
+extensions:
+  bruno:
+    ignore:
+      - ignored

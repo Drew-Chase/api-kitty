@@ -1,0 +1,83 @@
+{
+ "_type": "export",
+ "__export_format": 4,
+ "resources": [
+  {
+   "_id": "wrk_a",
+   "_type": "workspace",
+   "parentId": null,
+   "name": "Toys",
+   "description": "",
+   "scope": "collection"
+  },
+  {
+   "_id": "env_b",
+   "_type": "environment",
+   "parentId": "wrk_a",
+   "name": "Base",
+   "data": {
+    "url": "https://toys.example"
+   }
+  },
+  {
+   "_id": "fld_a",
+   "_type": "request_group",
+   "parentId": "wrk_a",
+   "name": "Mice",
+   "environment": {},
+   "metaSortKey": -2
+  },
+  {
+   "_id": "req_a",
+   "_type": "request",
+   "parentId": "fld_a",
+   "name": "Throw mouse",
+   "method": "POST",
+   "url": "{{ _.url }}/mice",
+   "body": {
+    "mimeType": "application/x-www-form-urlencoded",
+    "params": [
+     {
+      "name": "speed",
+      "value": "9"
+     },
+     {
+      "name": "pwd",
+      "value": "PLANTED-pwd"
+     }
+    ]
+   },
+   "parameters": [],
+   "headers": [
+    {
+     "name": "Content-Type",
+     "value": "application/x-www-form-urlencoded"
+    }
+   ],
+   "authentication": {
+    "type": "basic",
+    "username": "a",
+    "password": "PLANTED-insomnia"
+   }
+  },
+  {
+   "_id": "ws",
+   "_type": "websocket_request",
+   "parentId": "wrk_a",
+   "name": "Squeak"
+  },
+  {
+   "_id": "wrk_d",
+   "_type": "workspace",
+   "parentId": null,
+   "name": "Designed",
+   "scope": "design"
+  },
+  {
+   "_id": "spc_d",
+   "_type": "api_spec",
+   "parentId": "wrk_d",
+   "contents": "# kept\nopenapi: 3.0.3\ninfo:\n  title: Designed\n  version: \"1\"\npaths: {}\n"
+  }
+ ]
+}

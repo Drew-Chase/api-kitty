@@ -1,0 +1,6 @@
+{"_id":"wrk_1","type":"Workspace","parentId":"proj_1","name":"Old name","scope":"collection"}
+{"_id":"wrk_1","type":"Workspace","parentId":"proj_1","name":"Purrs","scope":"collection"}
+{"_id":"wrk_2","type":"Workspace","parentId":"proj_1","name":"Empty"}
+{"_id":"wrk_3","type":"Workspace","name":"Deleted"}
+{"_id":"wrk_3","$$deleted":true}
+not json

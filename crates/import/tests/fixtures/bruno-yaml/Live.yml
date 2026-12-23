@@ -1,0 +1,5 @@
+info:
+  name: Live
+  type: websocket
+websocket:
+  url: ws://localhost

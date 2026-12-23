@@ -1,0 +1,20 @@
+info:
+  name: Create cat
+  type: http
+  seq: 1
+http:
+  method: POST
+  url: "{{baseUrl}}/cats"
+  body:
+    type: json
+    data: |-
+      {
+        // the cat's name
+        "name": "Miso",
+        "friend": {{catId}},
+        "password": "PLANTED-password"
+      }
+runtime:
+  scripts:
+    - type: tests
+      code: test()

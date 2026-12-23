@@ -1,0 +1,17 @@
+auth {
+  mode: basic
+}
+
+auth:basic {
+  username: miso
+  password: PLANTED-basic
+}
+
+vars:pre-request {
+  baseURI: http://localhost:8000/api
+  ~baseURI: https://litter.example/api
+}
+
+docs {
+  Everything about the box.
+}

@@ -1,0 +1,26 @@
+info:
+  name: Upload
+  type: http
+  seq: 9
+http:
+  method: PUT
+  url: "{{baseUrl}}/photos/:photo"
+  params:
+    - name: photo
+      value: front
+      type: path
+  body:
+    type: multipart-form
+    data:
+      - name: picture
+        type: file
+        value:
+          - cat.png
+      - name: caption
+        type: text
+        value: A cat
+  auth:
+    type: apikey
+    key: X-Api-Key
+    value: PLANTED-api-key
+    placement: header

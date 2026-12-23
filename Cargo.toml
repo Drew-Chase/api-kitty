@@ -13,6 +13,7 @@ publish = false
 kitten_spec = { path = "crates/spec" }
 kitten_contract = { path = "crates/contract" }
 kitten_http = { path = "crates/http" }
+kitten_import = { path = "crates/import" }
 kitten_storage = { path = "crates/storage" }
 kitten_ui = { path = "crates/ui" }
 kitten_update = { path = "crates/update" }

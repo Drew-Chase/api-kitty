@@ -4511,6 +4511,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "kitten_import"
+version = "0.1.0"
+dependencies = [
+ "aho-corasick",
+ "base64 0.23.1",
+ "kitten_contract",
+ "kitten_http",
+ "kitten_spec",
+ "percent-encoding",
+ "regex",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "wiremock",
+]
+
+[[package]]
 name = "kitten_spec"
 version = "0.1.0"
 dependencies = [

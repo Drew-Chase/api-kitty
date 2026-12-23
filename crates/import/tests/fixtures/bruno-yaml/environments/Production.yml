@@ -1,0 +1,8 @@
+name: Production
+variables:
+  - name: baseUrl
+    value: https://whisker.example/api
+  - name: catId
+    value: "42"
+  - secret: true
+    name: apiKey

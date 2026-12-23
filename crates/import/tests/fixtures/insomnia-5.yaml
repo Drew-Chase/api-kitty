@@ -1,0 +1,46 @@
+type: collection.insomnia.rest/5.0
+schema_version: "5.1"
+name: Naps
+meta:
+  id: wrk_1
+  description: Where cats sleep
+collection:
+  - name: Second
+    url: "{{ _.base_url }}/naps/{{ _['nap-id'] }}"
+    method: DELETE
+    meta: { id: req_2, sortKey: 5 }
+    authentication: { type: none }
+  - name: Beds
+    meta: { id: fld_1, sortKey: 1 }
+    authentication: { type: bearer, token: PLANTED-bearer }
+    children:
+      - name: Add nap
+        url: "{{ _.base_url }}/naps"
+        method: POST
+        meta: { id: req_1, sortKey: 2 }
+        body:
+          mimeType: application/json
+          text: '{"where": "{{ _.spots.best }}", "id": "{% uuid ''v4'' %}", "jwt": "PLANTED-jwt"}'
+        parameters:
+          - { name: loud, value: "false" }
+        scripts:
+          preRequest: insomnia.x()
+      - name: Talk
+        url: grpc://x
+        protoMethodName: a
+        meta: { id: greq_1 }
+environments:
+  name: Base
+  data:
+    nap-id: 3
+    spots:
+      best: sofa
+    hidden: PLANTED-hidden
+  confidentialKeys: [hidden]
+  subEnvironments:
+    - name: Home
+      data:
+        base_url: http://localhost:9000
+    - name: Work
+      data:
+        base_url: https://naps.example

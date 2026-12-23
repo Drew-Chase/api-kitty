@@ -1,0 +1,202 @@
+{
+ "info": {
+  "_postman_id": "1",
+  "name": "Treats",
+  "description": {
+   "content": "Snacks",
+   "type": "text/markdown"
+  },
+  "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+ },
+ "auth": {
+  "type": "oauth2",
+  "oauth2": [
+   {
+    "key": "grant_type",
+    "value": "client_credentials"
+   },
+   {
+    "key": "accessTokenUrl",
+    "value": "https://id.example/token"
+   },
+   {
+    "key": "scope",
+    "value": "read write"
+   },
+   {
+    "key": "clientSecret",
+    "value": "PLANTED-client-secret"
+   },
+   {
+    "key": "addTokenTo",
+    "value": "header"
+   }
+  ]
+ },
+ "variable": [
+  {
+   "key": "host",
+   "value": "https://treats.example"
+  },
+  {
+   "key": "signing",
+   "value": "PLANTED-signing",
+   "type": "secret"
+  }
+ ],
+ "event": [
+  {
+   "listen": "prerequest",
+   "script": {
+    "exec": [
+     "pm.x()"
+    ]
+   }
+  }
+ ],
+ "item": [
+  {
+   "name": "Menu",
+   "item": [
+    {
+     "name": "List treats",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "*/*"
+       },
+       {
+        "key": "X-Trace",
+        "value": "1",
+        "disabled": true
+       }
+      ],
+      "url": {
+       "raw": "{{host}}/v1/treats?limit=10",
+       "host": [
+        "{{host}}"
+       ],
+       "path": [
+        "v1",
+        "treats"
+       ],
+       "query": [
+        {
+         "key": "limit",
+         "value": "10",
+         "description": "How many"
+        }
+       ]
+      },
+      "description": "All of them"
+     },
+     "response": [
+      {
+       "name": "OK",
+       "code": 200,
+       "header": [
+        {
+         "key": "Content-Type",
+         "value": "application/json"
+        }
+       ],
+       "body": "[{\"id\":1,\"tags\":[\"a\"]},{\"id\":2,\"tags\":[],\"price\":1.5}]"
+      }
+     ]
+    },
+    {
+     "name": "Get treat",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{host}}/v1/treats/:treatId",
+       "host": [
+        "{{host}}"
+       ],
+       "path": [
+        "v1",
+        "treats",
+        ":treatId"
+       ],
+       "variable": [
+        {
+         "key": "treatId",
+         "value": "5"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "Replace treat",
+     "request": {
+      "method": "PUT",
+      "auth": {
+       "type": "noauth"
+      },
+      "header": [],
+      "url": "{{host}}/v1/treats/{{id}}",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"name\":\"Fish\",\"sign\":\"{{signing}}\"}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "Elsewhere",
+   "request": {
+    "method": "POST",
+    "header": [
+     {
+      "key": "Authorization",
+      "value": "Bearer PLANTED-header"
+     }
+    ],
+    "url": "https://user:PLANTED-url@other.example/hook",
+    "body": {
+     "mode": "raw",
+     "raw": "<a password=\"PLANTED-xml\"/>",
+     "options": {
+      "raw": {
+       "language": "xml"
+      }
+     }
+    }
+   }
+  },
+  {
+   "name": "Odd",
+   "request": {
+    "method": "PURGE",
+    "header": [],
+    "url": "{{host}}/cache"
+   }
+  },
+  {
+   "name": "Search",
+   "request": {
+    "method": "POST",
+    "header": [],
+    "url": "{{host}}/graphql",
+    "body": {
+     "mode": "graphql",
+     "graphql": {
+      "query": "query { cats }",
+      "variables": "{\"n\": 1}"
+     }
+    }
+   }
+  },
+  "junk"
+ ]
+}
