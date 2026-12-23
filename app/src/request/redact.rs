@@ -25,6 +25,22 @@ pub(crate) fn without_credentials(url: &str) -> String {
     }
 }
 
+pub(super) fn without_query_secrets(url: &str) -> String {
+    let (address, fragment) = url.split_at(url.find('#').unwrap_or(url.len()));
+    let Some((before, query)) = address.split_once('?') else {
+        return url.to_owned();
+    };
+    let kept = query.split('&').map(|pair| {
+        let (name, _) = pair.split_once('=').unwrap_or((pair, ""));
+        let plain = url::form_urlencoded::parse(name.as_bytes()).next();
+        match plain.is_some_and(|(plain, _)| is_sensitive_name(&plain)) {
+            true => format!("{name}="),
+            false => pair.to_owned(),
+        }
+    });
+    format!("{before}?{}{fragment}", kept.collect::<Vec<_>>().join("&"))
+}
+
 fn without_user_info(url: &str) -> String {
     let after_scheme = url
         .find(':')

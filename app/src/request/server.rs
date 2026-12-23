@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use kitten_spec::Server;
 use serde::{Deserialize, Serialize};
 
-use super::redact::{Redactor, is_sensitive_name, without_credentials};
+use super::redact::{Redactor, is_sensitive_name, without_credentials, without_query_secrets};
 
 #[derive(Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -83,7 +83,7 @@ impl ServerSelection {
     }
 
     pub(super) fn without_secrets(&self, redactor: &Redactor) -> Self {
-        let clean_url = |url: &String| redactor.replace(&without_credentials(url), "");
+        let clean_url = |url: &String| redactor.replace(&without_query_secrets(&without_credentials(url)), "");
         let variables = self.variables.iter().map(|(server, values)| {
             let kept = values.iter().filter(|(name, _)| !is_sensitive_name(name));
             let kept = kept.map(|(name, value)| (name.clone(), redactor.replace(value, "")));

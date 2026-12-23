@@ -40,6 +40,28 @@ fn fills_in_variables_the_spec_allows() {
 }
 
 #[test]
+fn a_custom_address_is_stored_without_the_keys_in_its_query() {
+    let stored = |url: &str| {
+        let selection = ServerSelection {
+            custom_url: Some(url.to_owned()),
+            ..ServerSelection::default()
+        };
+        selection.without_secrets(&Redactor::default()).custom_url.unwrap()
+    };
+    assert_eq!(
+        stored("https://cafe.example/v1?region=eu&api_key=hunter2&access%5Ftoken=abc#top"),
+        "https://cafe.example/v1?region=eu&api_key=&access%5Ftoken=#top"
+    );
+    for unchanged in [
+        "https://cafe.example/v1",
+        "https://cafe.example?region=eu",
+        "{base}/v1?a&b=",
+    ] {
+        assert_eq!(stored(unchanged), unchanged);
+    }
+}
+
+#[test]
 fn a_custom_address_is_stored_without_its_password() {
     let selection = ServerSelection {
         custom_url: Some("http://robin:hunter2@localhost:9/api".to_owned()),
