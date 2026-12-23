@@ -4,20 +4,48 @@ pub(crate) use kitten_http::is_credential_name as is_sensitive_name;
 use kitten_http::{Auth, Secret, fill_path};
 use kitten_spec::{Document, Operation};
 use serde_json::Value;
+use url::Url;
 
 use super::build::shown_path;
 use super::{BodyDraft, FieldDraft, FormFieldDraft, FormValue, ParameterDraft, RequestDraft};
 
 pub(super) const HIDDEN: &str = "hidden";
+const SLASHES: [char; 2] = ['/', '\\'];
 
 pub(crate) fn without_credentials(url: &str) -> String {
-    let Some((scheme, rest)) = url.split_once("://") else {
-        return url.to_owned();
+    let shown = without_user_info(url);
+    match Url::parse(&shown) {
+        Ok(mut parsed) if !parsed.username().is_empty() || parsed.password().is_some() => {
+            let _ = parsed.set_username("");
+            let _ = parsed.set_password(None);
+            parsed.to_string()
+        }
+        _ => shown,
+    }
+}
+
+fn without_user_info(url: &str) -> String {
+    let after_scheme = url
+        .find(':')
+        .filter(|colon| url[colon + 1..].starts_with(SLASHES))
+        .map_or(0, |colon| colon + 1);
+    let start = url.len() - url[after_scheme..].trim_start_matches(SLASHES).len();
+    let (before, rest) = url.split_at(start);
+    let authority = rest.split(['/', '\\', '?', '#']).next().unwrap_or_default();
+    let at = match authority.rfind('@') {
+        None if has_part_of_a_password(authority) => rest.rfind('@'),
+        found => found,
     };
-    let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
-    let (authority, tail) = rest.split_at(end);
-    let host = authority.rsplit('@').next().unwrap_or_default();
-    format!("{scheme}://{host}{tail}")
+    match at {
+        Some(at) => format!("{before}{}", &rest[at + 1..]),
+        None => url.to_owned(),
+    }
+}
+
+fn has_part_of_a_password(authority: &str) -> bool {
+    let after_colon = authority.rsplit_once(':').map(|(_, after)| after).unwrap_or_default();
+    let is_port = after_colon.chars().all(|character| character.is_ascii_digit());
+    !is_port && !authority.starts_with('[') && !authority.contains('{')
 }
 
 #[derive(Clone, Default)]

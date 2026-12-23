@@ -82,3 +82,27 @@ fn a_body_that_is_not_json_is_dropped_when_it_may_hold_a_secret() {
     let harmless = redactor("x1").draft(&json_body("name: Mochi"));
     assert!(harmless.draft.body.text == "name: Mochi" && !harmless.hides_values);
 }
+
+#[test]
+fn a_mistyped_address_loses_its_password_too() {
+    for (typed, stored) in [
+        ("https:///admin:hunter2@localhost:8080", "https:///localhost:8080"),
+        ("https:/admin:hunter2@localhost", "https:/localhost"),
+        ("https:\\\\admin:hunter2@localhost/a", "https:\\\\localhost/a"),
+        ("https:admin:hunter2@localhost", "localhost"),
+        ("admin:hunter2@localhost:8080", "localhost:8080"),
+        ("https://admin:hunter2@{host}/v1", "https://{host}/v1"),
+        ("https://admin:hun/ter2@localhost", "https://localhost"),
+    ] {
+        assert_eq!(without_credentials(typed), stored);
+    }
+    for harmless in [
+        "https://host:443/users/me@example.com",
+        "https://{region}.whisker.example:{port}/a@b",
+        "http://[::1]:80/a@b",
+        "HTTPS://Host",
+        "",
+    ] {
+        assert_eq!(without_credentials(harmless), harmless);
+    }
+}

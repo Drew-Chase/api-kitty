@@ -5,7 +5,7 @@ use kitten_spec::ParameterLocation;
 
 use crate::request::{BodySource, CredentialField, CredentialSlot, FieldDraft, RequestDraft};
 use crate::state::{DocumentEvent, OpenDocument, RequestSession};
-use crate::support::{SPEC, TestApp, at, book_visit, get_cat, record_events, wait};
+use crate::support::{SPEC, TestApp, at, book_visit, get_cat, record_events, wait, wait_for_answer};
 
 const SAVE_DELAY: Duration = Duration::from_secs(1);
 
@@ -163,4 +163,22 @@ fn a_keychain_that_refuses_is_reported(cx: &mut TestAppContext) {
         matches!(event, DocumentEvent::Failed(message) if message.contains("Not every saved secret"))
     }));
     assert!(app.stored_text().contains("cafeToken"));
+}
+
+#[gpui_kit::test]
+fn a_mistyped_server_address_is_stored_without_its_password(cx: &mut TestAppContext) {
+    for address in ["https:///admin:hunter2@127.0.0.1:1", "https:/admin:hunter2@127.0.0.1:1"] {
+        let app = TestApp::start(cx);
+        let document = app.open_text(SPEC, cx);
+        document.update(cx, |document, cx| document.use_custom_server(address, cx));
+        let session = open_cat(&document, cx);
+        document.update(cx, |document, cx| document.send(&get_cat(), cx));
+        wait_for_answer(&session, cx);
+        session.update(cx, |session, cx| session.edit_draft(type_values, cx));
+        document.update(cx, |document, cx| document.save_drafts_soon(cx));
+        wait(SAVE_DELAY, cx);
+        let stored = app.stored_text();
+        assert!(stored.contains("127.0.0.1:1"), "{stored}");
+        assert!(!stored.contains("hunter2"), "{stored}");
+    }
 }
