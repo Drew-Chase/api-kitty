@@ -197,6 +197,7 @@ fn reveal_button(state: &Entity<InputState>, window: &mut Window, cx: &mut App) 
         selected: false,
         disabled: false,
         ink: None,
+        has_tooltip: true,
     }
     .element(
         note(text).into_any_element(),

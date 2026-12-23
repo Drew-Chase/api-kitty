@@ -263,13 +263,15 @@ div().id("path").tooltip(tooltip("Copy path"))
 frame::root(cx)
     .child(frame::title_bar(cx).child(logo()).child(spacer()).child(WindowButtons::new(..)))
     .child(frame::body()
-        .child(frame::rail(cx).child(RailButton::new("endpoints", Icon::Link, "Edit endpoints").caption("Endpoints").selected(true)))
+        .child(frame::rail(cx).child(RailButton::new("endpoints", Icon::Link, "Endpoints").selected(true)))
         .child(div().flex_1().min_w_0().child(self.stage.clone())))
     .child(frame::status_bar(cx).child(note("Saved")))
     .child(toast::layer(cx))
 ```
 
 `frame::root` sets the background and default font. Every window needs it.
+
+A `RailButton` shows its label as a tooltip to its right as soon as the pointer is over it, also while it is disabled.
 
 ## dock
 
@@ -308,7 +310,7 @@ TabMenus::new()
 ```
 
 A tab whose panel can be hidden gets a "Hide" button, shown while the tab is active or under the pointer, a "Hide"
-item in both menus, and hides on a middle click. `RailButton::caption` adds a word under the icon.
+item in both menus, and hides on a middle click.
 Double-clicking a tab zooms, and clicking it with the middle button closes it.
 
 ## Fonts and bold text

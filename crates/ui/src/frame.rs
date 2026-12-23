@@ -7,16 +7,14 @@ use gpui_kit::{
 
 use crate::{
     button::FlatButton,
-    control::Handler,
+    control::{Handler, InteractionState},
     fonts,
     icon::{Icon, icon},
     layout::line,
     pixel::PixelStyled,
-    text::label,
     theme::{ThemeContext, Tokens},
+    tooltip::tooltip_to_the_right,
 };
-
-const RAIL_BUTTON_MARGIN: f32 = 4.;
 
 pub fn root(cx: &App) -> Div {
     div()
@@ -78,7 +76,6 @@ pub struct RailButton {
     id: ElementId,
     icon: Icon,
     label: SharedString,
-    caption: Option<SharedString>,
     selected: bool,
     disabled: bool,
     on_click: Option<Handler<ClickEvent>>,
@@ -90,16 +87,10 @@ impl RailButton {
             id: id.into(),
             icon,
             label: label.into(),
-            caption: None,
             selected: false,
             disabled: false,
             on_click: None,
         }
-    }
-
-    pub fn caption(mut self, caption: impl Into<SharedString>) -> Self {
-        self.caption = Some(caption.into());
-        self
     }
 
     pub fn selected(mut self, selected: bool) -> Self {
@@ -120,35 +111,29 @@ impl RailButton {
 
 impl RenderOnce for RailButton {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let width = Tokens::embedded().size.rail - RAIL_BUTTON_MARGIN * 2.;
         let marker = self.selected.then(|| {
             div()
                 .absolute()
-                .left(px(1. - RAIL_BUTTON_MARGIN))
+                .left(px(-7.))
                 .top(px(4.))
                 .bottom(px(4.))
                 .w(px(4.))
                 .bg(cx.colors().primary)
         });
-        let glyph = icon(self.icon).into_any_element();
-        let (content, height) = match self.caption {
-            Some(caption) => {
-                let stacked = div().flex().flex_col().items_center();
-                (stacked.child(glyph).child(label(caption)).into_any_element(), 48.)
-            }
-            None => (glyph, 36.),
-        };
-        FlatButton {
+        let is_hovered = InteractionState::of(&self.id, window, cx).is_hovered(cx);
+        let tooltip = is_hovered.then(|| tooltip_to_the_right(self.label.clone(), cx));
+        let button = FlatButton {
             id: self.id,
             label: self.label,
             selected: self.selected,
             disabled: self.disabled,
             ink: None,
+            has_tooltip: false,
         }
-        .element(content, self.on_click, window, cx)
-        .w(px(width))
-        .h(px(height))
-        .children(marker)
+        .element(icon(self.icon).into_any_element(), self.on_click, window, cx)
+        .size(px(36.))
+        .children(marker);
+        div().relative().flex_none().child(button).children(tooltip)
     }
 }
 
@@ -222,6 +207,7 @@ fn window_button(
         selected: false,
         disabled: false,
         ink: None,
+        has_tooltip: true,
     }
     .element(glyph, Some(on_click), window, cx)
     .w(px(44.))

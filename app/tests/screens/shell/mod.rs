@@ -7,7 +7,7 @@ use std::path::PathBuf;
 
 use gpui_kit::base::Root;
 use gpui_kit::test::{TestQueryExt, TestWindowExt};
-use gpui_kit::{AppContext, Entity, Modifiers, TestAppContext, VisualTestContext, px, size};
+use gpui_kit::{AppContext, Entity, Modifiers, Role, TestAppContext, VisualTestContext, point, px, size};
 
 use super::Shell;
 use super::overlay::OverlayKind;
@@ -142,6 +142,27 @@ fn notices_become_toasts(cx: &mut TestAppContext) {
     draw(cx);
     let shown = cx.update(|window, _| window.find_all_by_label("Dismiss").len());
     assert_eq!(shown, 2);
+}
+
+#[gpui_kit::test]
+fn the_rail_names_a_button_at_once_beside_it(cx: &mut TestAppContext) {
+    let app = TestApp::start(cx);
+    let (_, cx) = open_shell(&app, cx);
+    let shown = |cx: &mut VisualTestContext| cx.update(|window, _| window.find_all_by_role(Role::Tooltip));
+    assert!(shown(cx).is_empty());
+    for label in ["Settings", super::menus::view_title(View::Schemas)] {
+        let button = cx.update(|window, _| window.find_by_label(label).bounds());
+        cx.simulate_mouse_move(button.center(), None, Modifiers::default());
+        draw(cx);
+        let tooltips = shown(cx);
+        assert_eq!(tooltips.len(), 1);
+        let tooltip = tooltips[0].bounds();
+        assert!(tooltip.left() > button.right());
+        assert!((tooltip.center().y - button.center().y).abs() <= px(1.));
+    }
+    cx.simulate_mouse_move(point(px(700.), px(400.)), None, Modifiers::default());
+    draw(cx);
+    assert!(shown(cx).is_empty());
 }
 
 #[gpui_kit::test]

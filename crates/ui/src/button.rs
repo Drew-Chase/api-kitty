@@ -269,6 +269,7 @@ impl RenderOnce for IconButton {
             selected: self.selected,
             disabled: self.disabled,
             ink: self.color,
+            has_tooltip: true,
         }
         .element(glyph, self.on_click, window, cx)
         .size(px(ICON_BUTTON_SIZE))
@@ -281,6 +282,7 @@ pub(crate) struct FlatButton {
     pub(crate) selected: bool,
     pub(crate) disabled: bool,
     pub(crate) ink: Option<Hsla>,
+    pub(crate) has_tooltip: bool,
 }
 
 impl FlatButton {
@@ -314,11 +316,11 @@ impl FlatButton {
             .when(self.disabled, |button| button.opacity(0.4))
             .child(content)
             .children(FocusRing::Inside.when(state.shows_focus(window, cx), cx))
-            .tooltip(tooltip(self.label))
+            .track_pointer(&state)
+            .when(self.has_tooltip, |button| button.tooltip(tooltip(self.label)))
             .when(!self.disabled, |button| {
                 button
                     .cursor_pointer()
-                    .track_pointer(&state)
                     .focus_stop(&state, cx)
                     .when_some(on_click, |button, handler| {
                         button.on_click(move |event, window, cx| {

@@ -454,6 +454,7 @@ impl RenderOnce for MenuButton {
                     selected: is_open,
                     disabled: self.disabled,
                     ink: None,
+                    has_tooltip: true,
                 };
                 button
                     .element(icon(glyph).into_any_element(), Some(toggle), window, cx)
