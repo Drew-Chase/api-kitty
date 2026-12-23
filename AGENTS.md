@@ -25,7 +25,7 @@ Key facts:
   lives in local app data and is **never** written to the spec.
 - **Design:** `.design/tokens.json` is the source of truth for colors. Pixel-art
   chrome, clean monospace for code and data, dark and light themes, dockable panels.
-- **Status:** every screen is built, and nothing is released yet. See "Current Work" below.
+- **Status:** every screen is built, and v0.1.0 is the first release. See "Current Work" below.
 - **Decided on 2026-12-22:** OpenAPI 3.0 and 3.1; saving keeps YAML comments and key
   order; secrets go in the system keychain; `reqwest` sends requests; no code comments;
   a free edition and a paid Pro edition under the custom license in [LICENSE](LICENSE).
@@ -39,10 +39,12 @@ Read this first when starting on a new machine or in a new session. Keep it curr
 - **In progress:** finishing the first version of the app, which the user asked for on
   2026-12-22, so application code may be written. Every screen in `app` is built, joined by
   the shell and tested together on Linux.
+- **Changelog:** `CHANGELOG.md` follows Keep a Changelog. The release workflow creates each release with empty notes, so
+  copy the version's section into the release afterwards.
 - **Updates:** the app updates itself from GitHub releases. That works only once the repository, or one holding the
   releases, is public. Downloads are checked against checksums but not signed.
 - **Not tested yet:** updating on Windows and macOS and through `.deb` and `.rpm`, the setup program's update mode, using the app on Windows or macOS (including the window buttons and the space for
-  the traffic lights there), the system keychain, the window buttons and dragging on a real desktop, screen readers, the release workflow, and the MSI, macOS,
+  the traffic lights there), the system keychain, the window buttons and dragging on a real desktop, screen readers, and running the MSI, macOS,
   Flatpak and ARM packages. CI does run the tests on Windows and macOS.
 - **Running it safely:** set `API_KITTEN_SECRETS=session` to stay off the system keychain,
   and `API_KITTEN_DATA_DIR` to a scratch folder to keep real app data out of tests.

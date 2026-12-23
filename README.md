@@ -2,7 +2,7 @@
 
 API Kitten is a desktop app for creating and testing API endpoints. It is in the family of Postman, Insomnia and Bruno, with one difference: the OpenAPI file is the document. There is no separate collection format. Endpoints are the operations in your spec, grouped by their tags.
 
-API Kitten is in development. It has no release yet.
+API Kitten is in early development. [CHANGELOG.md](CHANGELOG.md) lists what each release brings.
 
 ![API Kitten showing a request, its response and the request history](docs/screenshot.png)
 
@@ -30,7 +30,7 @@ Pro is planned, and none of its features are built yet.
 
 API Kitten targets Windows, macOS and Linux, on x86-64 and ARM64.
 
-Release packages are planned, and none has been published yet:
+Every release has these packages:
 
 | Platform | Packages |
 | --- | --- |
@@ -57,6 +57,7 @@ cargo run -p api-kitten
 
 ## Documentation
 
+- [CHANGELOG.md](CHANGELOG.md): what changed in each release.
 - [ARCHITECTURE.md](ARCHITECTURE.md): the crates, their rules and the decisions already made.
 - [.design/README.md](.design/README.md): the screens, the design system and the open design questions.
 - [examples/whisker-cafe.yaml](examples/whisker-cafe.yaml): a sample OpenAPI 3.0.3 file to open in the app.
