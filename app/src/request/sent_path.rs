@@ -1,3 +1,5 @@
+use std::cmp::Reverse;
+
 use kitten_spec::{Operation, ParameterLocation};
 
 use super::redact::HIDDEN;
@@ -30,7 +32,8 @@ pub(crate) fn find_sent_operation<'a>(
         .iter()
         .filter(|operation| operation.method.to_string() == method);
     let matching = candidates.filter_map(|operation| Some((operation, path_values(&operation.path, path)?)));
-    let (operation, path_values) = matching.min_by_key(|(_, values)| values.len())?;
+    let (operation, path_values) =
+        matching.min_by_key(|(operation, values)| (values.len(), Reverse(written_length(&operation.path))))?;
     let path_values = path_values
         .into_iter()
         .map(|(name, value)| SentValue::new(ParameterLocation::Path, name, value));
@@ -50,17 +53,45 @@ fn path_values(template: &str, path: &str) -> Option<Vec<(String, String)>> {
     }
     let mut values = Vec::new();
     for (expected, actual) in expected.into_iter().zip(actual) {
-        match placeholder(expected) {
-            Some(name) if !actual.is_empty() => values.push((name.to_owned(), decoded(actual))),
-            _ if expected == actual => {}
-            _ => return None,
-        }
+        values.extend(segment_values(expected, actual)?);
     }
     Some(values)
 }
 
-fn placeholder(segment: &str) -> Option<&str> {
-    segment.strip_prefix('{')?.strip_suffix('}')
+fn segment_values(template: &str, actual: &str) -> Option<Vec<(String, String)>> {
+    let (before, placeholders) = split_segment(template);
+    let mut rest = actual.strip_prefix(before)?;
+    let Some(((last_name, suffix), earlier)) = placeholders.split_last() else {
+        return rest.is_empty().then(Vec::new);
+    };
+    rest = rest.strip_suffix(suffix)?;
+    let mut values = Vec::new();
+    for (name, after) in earlier {
+        let first = rest.chars().next()?.len_utf8();
+        let end = first + rest[first..].find(after)?;
+        values.push(((*name).to_owned(), decoded(&rest[..end])));
+        rest = &rest[end + after.len()..];
+    }
+    if rest.is_empty() {
+        return None;
+    }
+    values.push(((*last_name).to_owned(), decoded(rest)));
+    Some(values)
+}
+
+fn split_segment(template: &str) -> (&str, Vec<(&str, &str)>) {
+    let mut pieces = template.split('{');
+    let before = pieces.next().unwrap_or_default();
+    let placeholders = pieces.map(|piece| piece.split_once('}').unwrap_or((piece, "")));
+    (before, placeholders.collect())
+}
+
+fn written_length(template: &str) -> usize {
+    let written = template.split('/').map(|segment| {
+        let (before, placeholders) = split_segment(segment);
+        before.len() + placeholders.iter().map(|(_, after)| after.len()).sum::<usize>()
+    });
+    written.sum()
 }
 
 fn decoded(segment: &str) -> String {
