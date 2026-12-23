@@ -4,7 +4,7 @@ use std::sync::Arc;
 use directories::BaseDirs;
 use gpui_kit::BackgroundExecutor;
 use kitten_http::HttpClient;
-use kitten_storage::{SessionStore, Settings, Storage};
+use kitten_storage::{SessionStore, Settings, Storage, WindowPlacement};
 use thiserror::Error;
 
 use crate::worker::Worker;
@@ -26,6 +26,7 @@ pub struct Backend {
     pub storage: Storage,
     pub http: HttpClient,
     pub settings: Settings,
+    pub window: Option<WindowPlacement>,
     pub warning: Option<String>,
 }
 
@@ -49,6 +50,7 @@ impl Backend {
     fn new(storage: Storage, http: HttpClient, warning: Option<String>) -> Self {
         Self {
             settings: storage.settings(),
+            window: storage.window(),
             storage,
             http,
             warning,

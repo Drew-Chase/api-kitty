@@ -11,7 +11,7 @@ mod workspace;
 use std::rc::Rc;
 
 use gpui_kit::{App, AppContext, Entity, Global};
-use kitten_storage::Settings;
+use kitten_storage::{Settings, WindowPlacement};
 
 use crate::file_picker::FilePicker;
 use crate::services::Services;
@@ -55,8 +55,21 @@ impl AppState {
         cx.global::<Self>()
     }
 
+    pub(crate) fn services<'a>(&self, cx: &'a App) -> &'a Services {
+        self.workspace.read(cx).services()
+    }
+
+    pub(crate) fn save_window(&self, window: WindowPlacement, cx: &App) -> impl Future<Output = ()> + use<> {
+        let saving = self.services(cx).files.run(move |storage| storage.save_window(&window));
+        async move {
+            if let Some(Err(error)) = saving.wait().await {
+                tracing::warn!(%error, "the window's size and position were not saved");
+            }
+        }
+    }
+
     pub fn new_import(&self, cx: &mut App) -> Entity<Import> {
-        let services = self.workspace.read(cx).services().clone();
+        let services = self.services(cx).clone();
         let workspace = self.workspace.clone();
         cx.new(|cx| Import::new(workspace, services, cx))
     }

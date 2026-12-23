@@ -9,6 +9,7 @@ files, call the keychain, parse specs or send requests themselves.
 |---|---|
 | `src/launch.rs`, `src/startup.rs` | Command line options, opening the app and its window |
 | `src/window_frame.rs` | Whether the app or the system draws the title bar, and which window buttons work |
+| `src/window_placement.rs` | Saving the size, position and state of the window, and opening it the same way |
 | `src/logging.rs` | Log setup |
 | `src/services.rs`, `src/worker.rs` | Storage, HTTP and the background workers |
 | `src/state/` | The entities below |

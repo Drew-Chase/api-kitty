@@ -4,17 +4,17 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use gpui_kit::{App, AppContext, AsyncApp, TitlebarOptions, WindowOptions, point, px, size};
+use gpui_kit::{App, AppContext, AsyncApp, TitlebarOptions, WindowOptions, point, px};
+use kitten_storage::WindowPlacement;
 
 use crate::file_picker::SystemFilePicker;
 use crate::screens::shell::Shell;
 use crate::services::{Backend, Services, folder_of_other_apps};
 use crate::state::AppState;
+use crate::window_placement::{MIN_SIZE, Opening};
 use crate::{APP_ID, commands, screens, window_frame};
 
 const APP_NAME: &str = "API Kitten";
-const MIN_WIDTH: f32 = 960.;
-const MIN_HEIGHT: f32 = 600.;
 
 pub fn open_app(spec: Option<PathBuf>) -> ExitCode {
     let failed = Arc::new(AtomicBool::new(false));
@@ -49,7 +49,7 @@ async fn start(spec: Option<PathBuf>, cx: &mut AsyncApp) -> anyhow::Result<()> {
         let services = services.with_other_apps(folder_of_other_apps());
         let state = AppState::start(services, backend.settings, Rc::new(SystemFilePicker), cx);
         commands::register(cx);
-        let opening = open_window(state.clone(), cx);
+        let opening = open_window(state.clone(), backend.window, cx);
         (state, opening)
     });
     opening.await?;
@@ -67,9 +67,12 @@ async fn start(spec: Option<PathBuf>, cx: &mut AsyncApp) -> anyhow::Result<()> {
     Ok(())
 }
 
-fn open_window(state: AppState, cx: &mut App) -> gpui_kit::Task<anyhow::Result<()>> {
+fn open_window(state: AppState, saved: Option<WindowPlacement>, cx: &mut App) -> gpui_kit::Task<anyhow::Result<()>> {
     let uses_system_frame = state.settings.read(cx).current().system_window_frame;
+    let opening = Opening::new(saved, cx);
     let options = WindowOptions {
+        window_bounds: Some(opening.bounds),
+        display_id: opening.display,
         app_id: Some(APP_ID.to_owned()),
         titlebar: Some(TitlebarOptions {
             title: Some(APP_NAME.into()),
@@ -77,7 +80,7 @@ fn open_window(state: AppState, cx: &mut App) -> gpui_kit::Task<anyhow::Result<(
             traffic_light_position: (!uses_system_frame).then(|| point(px(12.), px(12.))),
         }),
         window_decorations: Some(window_frame::wanted_decorations(uses_system_frame)),
-        window_min_size: Some(size(px(MIN_WIDTH), px(MIN_HEIGHT))),
+        window_min_size: Some(MIN_SIZE),
         app_owns_titlebar_drag: !uses_system_frame,
         ..WindowOptions::default()
     };

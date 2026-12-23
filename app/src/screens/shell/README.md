@@ -25,6 +25,15 @@ The window frame, the dock layouts and the dialogs that sit above them.
 - On macOS the traffic lights sit inside the title bar and the logo starts to their right. That space closes up in
   full screen and with the system frame.
 
+## Size and position
+
+- `src/window_placement.rs` saves `window.json` half a second after the window last moved or changed size, and again
+  when the app quits. For a maximized or full screen window it holds the size to go back to.
+- GPUI positions are relative to a display on some systems, so the display is saved too. If that display is gone, or the
+  middle of the window would be outside it, the window opens in the middle of a display with the size it had.
+- On Windows a minimized window no longer says that it was maximized, so nothing is saved while it is minimized.
+- macOS reports a zoomed window as an ordinary one that fills the screen. Wayland doesn't let an app choose its position.
+
 ## Updating
 
 - The app looks for releases when it starts and every six hours, unless "Check automatically" is off in the releases

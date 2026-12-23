@@ -7,6 +7,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added
+
+- The window opens with the size, position and maximized or full screen state it had when you closed the app.
+
+### Changed
+
+- The window is 1280 by 720 the first time it opens, and can be made as narrow as 800 pixels instead of 960.
+
 ## [0.2.0] - 2026-12-22
 
 Bring your collections over from Bruno, Postman and Insomnia.

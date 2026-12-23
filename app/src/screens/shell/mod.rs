@@ -19,6 +19,7 @@ use kitten_ui::{
 use crate::screens::welcome::Welcome;
 use crate::state::{AppSettings, AppState, Notice, NoticeKind, OpenDocument, UpdatesEvent, Workspace, WorkspaceEvent};
 use crate::window_frame::{self, WindowFrame};
+use crate::window_placement::WindowKeeper;
 use overlay::Overlay;
 use status::StatusBar;
 use workbench::Workbench;
@@ -38,6 +39,7 @@ pub struct Shell {
     may_drag_window: bool,
     window_frame: WindowFrame,
     document_changes: Option<Subscription>,
+    _window_keeper: Entity<WindowKeeper>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -57,6 +59,7 @@ impl Shell {
             welcome: cx.new(|cx| Welcome::new(state.clone(), window, cx)),
             status: cx.new(|cx| StatusBar::new(state.clone(), cx)),
             workbench,
+            _window_keeper: cx.new(|cx| WindowKeeper::new(state.clone(), window, cx)),
             state,
             overlay: None,
             focus,
