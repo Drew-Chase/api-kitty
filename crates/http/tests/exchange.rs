@@ -211,6 +211,30 @@ fn repeated_and_non_utf8_headers_are_kept() {
 }
 
 #[tokio::test]
+async fn every_spelling_of_a_credential_header_stays_with_its_host() {
+    let other = redirecting(302, "/unused").await;
+    let server = redirecting(302, &format!("{}/landing", other.uri())).await;
+    let names = [
+        "api_key",
+        "x_api_key",
+        "x-access_key",
+        "x-password",
+        "x-passwd",
+        "x-credential",
+        "my-auth",
+    ];
+    let mut request = get(format!("{}/start", server.uri()));
+    request.headers = names.map(|name| (name.to_owned(), "s3cret".to_owned())).to_vec();
+
+    run(request).await.unwrap();
+
+    let received = last_request(&other).await;
+    for name in names {
+        assert!(!received.headers.contains_key(name), "{name}");
+    }
+}
+
+#[tokio::test]
 async fn a_redirect_that_cannot_be_followed_is_the_response() {
     for location in ["myapp://callback?code=1", "http://", "mailto:cat@example.test"] {
         let server = redirecting(302, location).await;

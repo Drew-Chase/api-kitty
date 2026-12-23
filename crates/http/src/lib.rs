@@ -1,6 +1,7 @@
 mod auth;
 mod classify;
 mod client;
+mod credential_name;
 mod curl;
 mod download;
 mod error;
@@ -17,6 +18,7 @@ mod target;
 
 pub use bytes::Bytes;
 pub use client::HttpClient;
+pub use credential_name::is_credential_name;
 pub use curl::to_curl;
 pub use error::HttpError;
 pub use path_template::fill_path;

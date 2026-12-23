@@ -1,5 +1,6 @@
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
+pub(crate) use kitten_http::is_credential_name as is_sensitive_name;
 use kitten_http::{Auth, Secret, fill_path};
 use kitten_spec::{Document, Operation};
 use serde_json::Value;
@@ -8,27 +9,6 @@ use super::build::shown_path;
 use super::{BodyDraft, FieldDraft, FormFieldDraft, FormValue, ParameterDraft, RequestDraft};
 
 pub(super) const HIDDEN: &str = "hidden";
-const NAME_HINTS: [&str; 13] = [
-    "authorization",
-    "authentication",
-    "xauth",
-    "cookie",
-    "token",
-    "secret",
-    "session",
-    "apikey",
-    "accesskey",
-    "subscriptionkey",
-    "password",
-    "passwd",
-    "credential",
-];
-
-pub(crate) fn is_sensitive_name(name: &str) -> bool {
-    let letters = name.chars().filter(|character| character.is_alphanumeric());
-    let plain = letters.collect::<String>().to_ascii_lowercase();
-    NAME_HINTS.iter().any(|hint| plain.contains(hint))
-}
 
 pub(crate) fn without_credentials(url: &str) -> String {
     let Some((scheme, rest)) = url.split_once("://") else {

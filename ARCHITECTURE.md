@@ -169,6 +169,7 @@ impl CancelHandle { pub fn cancel(&self); }
 pub enum HttpError { InvalidUrl(..), InvalidMethod(..), InvalidHeaderName(..), InvalidHeaderValue(..), MissingPathValues(Vec<String>), File { .. }, Cancelled, TimedOut(..), NoConnection(..), Tls(..), Other(..) }
 pub fn fill_path(template: &str, values: &[(String, String)]) -> Result<String, HttpError>;
 pub fn to_curl(request: &HttpRequest) -> String;
+pub fn is_credential_name(name: &str) -> bool;
 ```
 
 `PendingRequest` can be awaited from any executor. `Secret` prints as `[hidden]`, and `to_curl` leaves placeholders in place of secrets. Build requests with `HttpRequest::new` and `RequestOptions::default()`.

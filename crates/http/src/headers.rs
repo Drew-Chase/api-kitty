@@ -5,24 +5,10 @@ use reqwest::header::{
 };
 
 use crate::auth::{authorization_value, cookie_header};
-use crate::{Auth, HttpError, HttpRequest, RequestBody};
+use crate::{Auth, HttpError, HttpRequest, RequestBody, is_credential_name};
 
 const DEFAULT_USER_AGENT: &str = concat!("api-kitten/", env!("CARGO_PKG_VERSION"));
 const SUPPORTED_ENCODINGS: &str = "gzip, br, deflate";
-const CREDENTIAL_NAME_HINTS: [&str; 12] = [
-    "authorization",
-    "authentication",
-    "x-auth",
-    "-auth",
-    "cookie",
-    "token",
-    "secret",
-    "session",
-    "api-key",
-    "apikey",
-    "access-key",
-    "subscription-key",
-];
 
 pub(crate) fn request_headers(request: &HttpRequest, url_credentials: Option<&Auth>) -> Result<HeaderMap, HttpError> {
     let mut headers = default_headers();
@@ -125,8 +111,7 @@ fn secret_value(name: &str, value: &str) -> Result<HeaderValue, HttpError> {
 }
 
 pub(crate) fn is_credential_header(name: &str) -> bool {
-    let name = name.to_ascii_lowercase();
-    CREDENTIAL_NAME_HINTS.iter().any(|hint| name.contains(hint))
+    is_credential_name(name) || name.to_ascii_lowercase().replace('_', "-").contains("-auth")
 }
 
 pub(crate) fn redacted_headers(headers: &[(String, String)]) -> Vec<(&str, &str)> {
