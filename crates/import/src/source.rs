@@ -52,9 +52,9 @@ pub(crate) enum SpecSource {
 impl Origin {
     pub fn folder(&self) -> Option<&Path> {
         match self {
-            Self::BrunoFolder(folder) | Self::InsomniaData { folder, .. } => Some(folder),
+            Self::BrunoFolder(folder) => Some(folder),
             Self::File(path) => path.parent(),
-            Self::Postman(_) => None,
+            Self::InsomniaData { .. } | Self::Postman(_) => None,
         }
     }
 }

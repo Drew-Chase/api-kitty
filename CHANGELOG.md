@@ -12,9 +12,9 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - The window opens with the size, position and maximized or full screen state it had when you closed the app.
 - A spec can have a display name, which the app shows instead of its file name. Set it with **File > Set display name**. It
   is kept in the spec as `x-apikitten-name`.
-- Importing asks where to save each spec, one by one or all in one folder. Bruno and Insomnia collections go next to their
-  source by default, and Postman collections go in the app's `collections` folder. Existing files are never replaced unless
-  you choose them.
+- Importing asks where to save each spec, one by one or all in one folder. By default, Bruno collections and
+  files exported from Insomnia are saved next to their source. Postman collections and ones found in the Insomnia app go in
+  API Kitten's `collections` folder. Existing files are never replaced unless you choose them.
 
 ### Changed
 

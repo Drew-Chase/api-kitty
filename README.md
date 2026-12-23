@@ -20,7 +20,7 @@ API Kitten is in early development. [CHANGELOG.md](CHANGELOG.md) lists what each
 
 ## Importing collections
 
-**File > Import collections** turns a collection into a new OpenAPI 3.1 spec, named after the collection. Before anything is written, you choose where each spec is saved. By default a Bruno or Insomnia collection goes next to its source, and a Postman collection goes in the `collections` folder of the app's data.
+**File > Import collections** turns a collection into a new OpenAPI 3.1 spec, named after the collection. Before anything is written, you choose where each spec is saved. By default, a Bruno collection or a file exported from Insomnia is saved next to its source. A Postman collection, or one found in the Insomnia app, goes in the `collections` folder of API Kitten's data.
 
 | From | What you can import |
 | --- | --- |

@@ -34,6 +34,8 @@ fn a_collection_knows_where_it_came_from() {
     assert_eq!(Origin::BrunoFolder(folder.clone()).folder(), Some(&*folder));
     assert_eq!(Origin::File(folder.join("bruno.json")).folder(), Some(&*folder));
     assert_eq!(Origin::Postman("1-a".to_owned()).folder(), None);
+    let workspace = "wrk_1".to_owned();
+    assert_eq!(Origin::InsomniaData { folder, workspace }.folder(), None);
 }
 
 fn only(origin: Origin) -> Imported {
