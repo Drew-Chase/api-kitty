@@ -37,9 +37,8 @@ impl Document {
         check_path(path)?;
         let path_item = path_pointer(path);
         let at = path_item.child(method.key());
-        if self.get(&at).is_some() {
-            return Err(SpecError::AlreadyExists(at));
-        }
+        self.check_unused(&at)?;
+        self.check_owns_operations(path)?;
         let declared = self.shared_parameter_names(&path_item);
         let parameters: Vec<_> = template_parameters(path)
             .filter(|name| !declared.contains(name))
@@ -61,8 +60,9 @@ impl Document {
         if target == *at {
             return Ok(target);
         }
-        if self.get(&target).is_some() {
-            return Err(SpecError::AlreadyExists(target));
+        self.check_unused(&target)?;
+        if old_path != path {
+            self.check_owns_operations(path)?;
         }
         self.edit(|draft| {
             if old_path == path {
@@ -78,6 +78,27 @@ impl Document {
             }
         })?;
         Ok(target)
+    }
+
+    fn check_unused(&self, operation: &Pointer) -> Result<(), SpecError> {
+        if self.get(operation).is_some() {
+            return Err(SpecError::AlreadyExists(operation.clone()));
+        }
+        match self.resolve(operation) {
+            Some((shared, _)) => Err(SpecError::AlreadyExists(shared)),
+            None => Ok(()),
+        }
+    }
+
+    fn check_owns_operations(&self, path: &str) -> Result<(), SpecError> {
+        let reference = self.get(&path_pointer(path).child("$ref"));
+        match reference.and_then(Value::as_str) {
+            Some(reference) => Err(SpecError::SharedPath {
+                path: path.to_owned(),
+                reference: reference.to_owned(),
+            }),
+            None => Ok(()),
+        }
     }
 
     fn operation_at(&self, at: &Pointer) -> Result<(String, Method), SpecError> {

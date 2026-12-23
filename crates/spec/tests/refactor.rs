@@ -145,3 +145,25 @@ fn only_operations_can_be_moved() {
     let taken = document.move_operation(&at("/paths/~1cats/get"), "/treats", Method::Get);
     assert!(matches!(taken, Err(SpecError::AlreadyExists(_))));
 }
+
+#[test]
+fn operations_are_not_written_beside_a_shared_path() {
+    let text = "openapi: 3.1.0\npaths:\n  /a:\n    $ref: '#/components/pathItems/x'\n  /b:\n    $ref: 'other.yaml#/b'\n  /c:\n    get: {responses: {}}\ncomponents:\n  pathItems:\n    x:\n      get: {responses: {}}\n";
+    let mut document = Document::parse(text, Format::Yaml).unwrap();
+    let shared = at("/components/pathItems/x/get");
+    let taken = document.add_operation("/a", Method::Get).unwrap_err();
+    assert!(matches!(taken, SpecError::AlreadyExists(at) if at == shared));
+    let refused = document.add_operation("/a", Method::Post).unwrap_err();
+    assert_eq!(
+        refused.to_string(),
+        "/a takes its operations from #/components/pathItems/x, which other paths may use too. Add the operation there instead."
+    );
+    let elsewhere = document.add_operation("/b", Method::Post);
+    assert!(matches!(elsewhere, Err(SpecError::SharedPath { .. })));
+    let get = at("/paths/~1c/get");
+    let taken = document.move_operation(&get, "/a", Method::Get);
+    assert!(matches!(taken, Err(SpecError::AlreadyExists(_))));
+    let refused = document.move_operation(&get, "/a", Method::Put);
+    assert!(matches!(refused, Err(SpecError::SharedPath { .. })));
+    assert_eq!(document.text(), text);
+}

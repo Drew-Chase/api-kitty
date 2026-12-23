@@ -30,6 +30,10 @@ pub enum SpecError {
     InvalidSchemaName(String),
     #[error("\"{0}\" can't be a path. Start it with /.")]
     InvalidPath(String),
+    #[error(
+        "{path} takes its operations from {reference}, which other paths may use too. Add the operation there instead."
+    )]
+    SharedPath { path: String, reference: String },
     #[error("{0} isn't an operation. Choose a method under a path.")]
     NotAnOperation(Pointer),
     #[error("The file has changed since this fix was suggested. Check the problems again.")]
