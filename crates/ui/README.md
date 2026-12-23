@@ -271,6 +271,9 @@ frame::root(cx)
 
 `frame::root` sets the background and default font. Every window needs it.
 
+`WindowButtons` draws minimize, maximize (or restore) and close. Leave out what the system can't do with
+`can_minimize(false)` and `can_maximize(false)`.
+
 A `RailButton` shows its label as a tooltip to its right as soon as the pointer is over it, also while it is disabled.
 
 ## dock

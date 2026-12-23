@@ -1,8 +1,8 @@
 use std::rc::Rc;
 
 use gpui_kit::{
-    AnyElement, App, ClickEvent, Div, ElementId, InteractiveElement, IntoElement, ParentElement, RenderOnce,
-    SharedString, Styled, Window, WindowControlArea, div, px,
+    App, ClickEvent, Div, ElementId, InteractiveElement, IntoElement, ParentElement, RenderOnce, SharedString, Styled,
+    Window, WindowControlArea, div, px,
 };
 
 use crate::{
@@ -139,64 +139,63 @@ impl RenderOnce for RailButton {
 
 #[derive(IntoElement)]
 pub struct WindowButtons {
+    can_minimize: bool,
+    can_maximize: bool,
     on_close: Handler<ClickEvent>,
 }
 
 impl WindowButtons {
     pub fn new(on_close: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         Self {
+            can_minimize: true,
+            can_maximize: true,
             on_close: Rc::new(on_close),
         }
+    }
+
+    pub fn can_minimize(mut self, can_minimize: bool) -> Self {
+        self.can_minimize = can_minimize;
+        self
+    }
+
+    pub fn can_maximize(mut self, can_maximize: bool) -> Self {
+        self.can_maximize = can_maximize;
+        self
     }
 }
 
 impl RenderOnce for WindowButtons {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let ink = cx.colors().muted;
-        let minimize = div()
-            .size(px(10.))
+        let minimize = self.can_minimize.then(|| {
+            let minimize: Handler<ClickEvent> = Rc::new(|_, window, _| window.minimize_window());
+            window_button("minimize", "Minimize", Icon::Minimize, minimize, window, cx)
+                .window_control_area(WindowControlArea::Min)
+        });
+        let maximize = self.can_maximize.then(|| {
+            let (label, glyph) = match window.is_maximized() {
+                true => ("Restore", Icon::Restore),
+                false => ("Maximize", Icon::Maximize),
+            };
+            let zoom: Handler<ClickEvent> = Rc::new(|_, window, _| window.zoom_window());
+            window_button("maximize", label, glyph, zoom, window, cx).window_control_area(WindowControlArea::Max)
+        });
+        let (warning, ink) = (cx.colors().delete, cx.colors().bg);
+        let close = window_button("close-window", "Close", Icon::Close, self.on_close, window, cx)
+            .hover(|button| button.bg(warning).text_color(ink))
+            .window_control_area(WindowControlArea::Close);
+        div()
             .flex()
-            .items_end()
-            .child(div().w_full().h(px(2.)).bg(ink))
-            .into_any_element();
-        let maximize = div().size(px(10.)).border_2().border_color(ink).into_any_element();
-        let buttons = [
-            window_button(
-                "minimize",
-                "Minimize",
-                minimize,
-                Rc::new(|_, window, _| window.minimize_window()),
-                window,
-                cx,
-            )
-            .window_control_area(WindowControlArea::Min),
-            window_button(
-                "maximize",
-                "Maximize",
-                maximize,
-                Rc::new(|_, window, _| window.zoom_window()),
-                window,
-                cx,
-            )
-            .window_control_area(WindowControlArea::Max),
-            window_button(
-                "close-window",
-                "Close",
-                icon(Icon::Close).into_any_element(),
-                self.on_close,
-                window,
-                cx,
-            )
-            .window_control_area(WindowControlArea::Close),
-        ];
-        div().flex().flex_none().children(buttons)
+            .flex_none()
+            .children(minimize)
+            .children(maximize)
+            .child(close)
     }
 }
 
 fn window_button(
     id: &'static str,
     label: &'static str,
-    glyph: AnyElement,
+    glyph: Icon,
     on_click: Handler<ClickEvent>,
     window: &mut Window,
     cx: &mut App,
@@ -209,7 +208,7 @@ fn window_button(
         ink: None,
         has_tooltip: true,
     }
-    .element(glyph, Some(on_click), window, cx)
+    .element(icon(glyph).into_any_element(), Some(on_click), window, cx)
     .w(px(44.))
     .h(px(38.))
 }
