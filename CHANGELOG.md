@@ -7,10 +7,26 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-22
+
+Bring your collections over from Bruno, Postman and Insomnia.
+
 ### Added
 
+- Import collections from Bruno, Postman and Insomnia as new OpenAPI 3.1 specs, from **File > Import collections** or the
+  welcome screen:
+  - **Bruno:** finds the collections on your computer, or takes a collection's folder or an exported file. Both `.bru` and
+    OpenCollection `.yml` collections work.
+  - **Postman:** lists the collections in your account with an API key, which is never stored, or takes an exported file.
+  - **Insomnia:** finds the collections on your computer, or takes an exported file.
+- A summary after each import that lists what was left out, joined or needs checking. Passwords, tokens and other values
+  that look like secrets are left out. One with an ordinary name can't be recognized, so check a spec before you share it.
 - The licenses of the third-party libraries in the app, in every package.
 - `install.sh`, which installs the app and adds it to the launcher on Arch Linux and other Linux systems.
+
+### Changed
+
+- A spec you haven't saved yet is named after its title instead of "Untitled".
 
 ## [0.1.0] - 2026-12-22
 
@@ -40,5 +56,6 @@ document. The packages are not signed yet, so Windows and macOS may warn you the
 - Packages for Windows, macOS and Linux on x86-64 and ARM64: `setup.exe`, `setup.msi` and portable zip for Windows,
   `.dmg` and portable zip for macOS, and `.deb`, `.rpm`, AppImage, Flatpak and `tar.gz` for Linux.
 
-[Unreleased]: https://github.com/drew-chase/api-kitty/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/drew-chase/api-kitty/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/drew-chase/api-kitty/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/drew-chase/api-kitty/releases/tag/v0.1.0
