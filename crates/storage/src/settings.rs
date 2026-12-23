@@ -18,6 +18,7 @@ pub struct Settings {
     pub request_timeout_seconds: u64,
     pub follow_redirects: bool,
     pub verify_tls: bool,
+    pub check_for_updates: bool,
 }
 
 impl Default for Settings {
@@ -32,6 +33,7 @@ impl Default for Settings {
             request_timeout_seconds: 30,
             follow_redirects: true,
             verify_tls: true,
+            check_for_updates: true,
         }
     }
 }

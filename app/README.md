@@ -38,6 +38,7 @@ Each folder holds the views of one screen, and some have a README with the reaso
 | `source_view` | `SourcePanel`, `FormPanel` | 05 |
 | `servers` | `ServersPanel`, `AuthPanel` | 06 |
 | `settings` | `SettingsDialog` | 09b |
+| `releases` | `ReleasesDialog`: every release and its notes | none |
 | `palette` | `Palette` | 09a |
 | `dialogs` | `UnsavedChangesDialog`, `SaveConflictDialog`, `NewSpecDialog`, `NewEndpointDialog` | 09c |
 

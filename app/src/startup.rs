@@ -52,6 +52,9 @@ async fn start(spec: Option<PathBuf>, cx: &mut AsyncApp) -> anyhow::Result<()> {
         (state, opening)
     });
     opening.await?;
+    state.updates.update(cx, |updates, cx| {
+        updates.check_regularly(state.settings.clone(), cx);
+    });
     state.workspace.update(cx, |workspace, cx| {
         if let Some(warning) = backend.warning {
             workspace.notify_error(warning, cx);

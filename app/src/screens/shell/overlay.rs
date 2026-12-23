@@ -6,6 +6,7 @@ use gpui_kit::{
 use super::Shell;
 use crate::screens::dialogs::{NewEndpointDialog, NewSpecDialog, SaveConflictDialog, UnsavedChangesDialog};
 use crate::screens::palette::{Palette, PaletteEvent};
+use crate::screens::releases::ReleasesDialog;
 use crate::screens::settings::SettingsDialog;
 use crate::state::OpenDocument;
 
@@ -13,6 +14,7 @@ use crate::state::OpenDocument;
 pub enum OverlayKind {
     Palette,
     Settings,
+    Releases,
     NewSpec,
     NewEndpoint,
     UnsavedChanges,
@@ -72,6 +74,15 @@ impl Shell {
             let state = self.state.clone();
             self.open_dialog(OverlayKind::Settings, Vec::new(), window, cx, |window, cx| {
                 SettingsDialog::new(state, window, cx)
+            });
+        }
+    }
+
+    pub(super) fn open_releases(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.accepts_commands() {
+            let state = self.state.clone();
+            self.open_dialog(OverlayKind::Releases, Vec::new(), window, cx, |window, cx| {
+                ReleasesDialog::new(state, window, cx)
             });
         }
     }

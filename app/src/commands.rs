@@ -18,6 +18,8 @@ actions!(
         Redo,
         OpenPalette,
         OpenSettings,
+        ShowReleases,
+        InstallUpdate,
         ToggleEndpoints,
         ToggleResponse,
         ToggleDocs,
@@ -85,6 +87,7 @@ pub fn all() -> Vec<Command> {
         Command::new("Redo", "mod-shift-z", Redo),
         Command::new("Search", "mod-k", OpenPalette),
         Command::new("Settings", "mod-,", OpenSettings),
+        Command::new("Releases and updates", None, ShowReleases),
         Command::new("Show or hide endpoints", "mod-1", ToggleEndpoints),
         Command::new("Show or hide the response", "mod-2", ToggleResponse),
         Command::new("Show or hide docs", "mod-3", ToggleDocs),
@@ -119,7 +122,7 @@ pub fn register(cx: &mut App) {
             workspace.request_close(&document, cx);
         }
     });
-    on_workspace::<Quit>(cx, Workspace::request_quit);
+    cx.on_action(|_: &Quit, cx| AppState::global(cx).clone().request_quit(cx));
     on_document::<Undo>(cx, OpenDocument::undo);
     on_document::<Redo>(cx, OpenDocument::redo);
     on_document::<SendRequest>(cx, |document, cx| with_operation(document, OpenDocument::send, cx));

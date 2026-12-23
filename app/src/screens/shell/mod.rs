@@ -17,7 +17,7 @@ use kitten_ui::{
 };
 
 use crate::screens::welcome::Welcome;
-use crate::state::{AppSettings, AppState, Notice, NoticeKind, OpenDocument, Workspace, WorkspaceEvent};
+use crate::state::{AppSettings, AppState, Notice, NoticeKind, OpenDocument, UpdatesEvent, Workspace, WorkspaceEvent};
 use crate::window_frame::{self, WindowFrame};
 use overlay::Overlay;
 use status::StatusBar;
@@ -83,6 +83,9 @@ impl Shell {
                 settings.update(cx, |settings, cx| settings.follow_system_appearance(cx));
             }),
             cx.subscribe_in(&state.workspace, window, Self::on_workspace_event),
+            cx.subscribe_in(&state.updates, window, |_, _, event, window, cx| match event {
+                UpdatesEvent::ReadyToRestart => commands::restart_to_update(&cx.weak_entity(), window, cx),
+            }),
             cx.observe(&state.workspace, |_, _, cx| cx.notify()),
             cx.observe(workbench, |_, _, cx| cx.notify()),
             cx.observe_in(&state.settings, window, Self::follow_window_frame),

@@ -5,6 +5,7 @@ pub mod explorer;
 pub mod history;
 pub mod palette;
 pub mod problems;
+pub mod releases;
 pub mod request;
 pub mod response;
 pub mod schema_editor;

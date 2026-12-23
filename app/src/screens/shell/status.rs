@@ -8,8 +8,10 @@ use gpui_kit::{
 use kitten_spec::{Format, Severity};
 use kitten_ui::{frame, prelude::*};
 
+use crate::commands::{InstallUpdate, ShowReleases};
+use crate::screens::releases::installing;
 use crate::screens::schema_editor::SchemaUsages;
-use crate::state::{AppState, ChangedPlace, DocumentEvent, OpenDocument, View, WorkspaceEvent};
+use crate::state::{AppState, ChangedPlace, DocumentEvent, OpenDocument, UpdateStep, View, WorkspaceEvent};
 use message::{Message, counted, message};
 
 const COUNT_DELAY: Duration = Duration::from_millis(400);
@@ -24,6 +26,7 @@ pub struct StatusBar {
     document_events: Option<Subscription>,
     session_changes: Option<Subscription>,
     _workspace: Subscription,
+    _updates: Subscription,
 }
 
 impl StatusBar {
@@ -34,6 +37,7 @@ impl StatusBar {
             WorkspaceEvent::OpeningChanged => cx.notify(),
             _ => {}
         });
+        let updates = cx.observe(&state.updates, |_, _, cx| cx.notify());
         let mut status = Self {
             state,
             is_asking: false,
@@ -43,6 +47,7 @@ impl StatusBar {
             document_events: None,
             session_changes: None,
             _workspace: workspace,
+            _updates: updates,
         };
         status.follow_document(cx);
         status
@@ -140,6 +145,35 @@ impl StatusBar {
         )
     }
 
+    fn update_button(&self, cx: &Context<Self>) -> Option<StatusButton> {
+        let updates = self.state.updates.read(cx);
+        let button = |label: String| {
+            StatusButton::new("update", label)
+                .on_click(|_, window, cx| window.dispatch_action(Box::new(InstallUpdate), cx))
+        };
+        match updates.step() {
+            UpdateStep::UpToDate => None,
+            UpdateStep::Installing(share) => Some(StatusButton::new("update", installing(share))),
+            UpdateStep::ReadyToRestart => Some(button("Restart to Update".to_owned()).primary()),
+            UpdateStep::Available => {
+                let version = &updates.available()?.version;
+                let hint = if updates.can_install() {
+                    format!("Install {version} and restart")
+                } else {
+                    format!("Open the download page for {version}")
+                };
+                Some(button("Update Available".to_owned()).primary().tooltip(hint))
+            }
+        }
+    }
+
+    fn version(&self, cx: &Context<Self>) -> StatusButton {
+        let version = self.state.updates.read(cx).current();
+        StatusButton::new("version", format!("v{version}"))
+            .tooltip("Show all releases")
+            .on_click(|_, window, cx| window.dispatch_action(Box::new(ShowReleases), cx))
+    }
+
     fn facts(&self, cx: &Context<Self>) -> Option<impl IntoElement + use<>> {
         let document = self.state.active_document(cx)?;
         let document = document.read(cx);
@@ -193,6 +227,14 @@ impl Render for StatusBar {
             .child(div().flex_none().child(mascot(state).scale(1)))
             .child(div().flex_1().min_w_0().child(note(text).truncate()))
             .children(self.facts(cx))
+            .child(
+                line()
+                    .flex_none()
+                    .h_full()
+                    .gap(px(4.))
+                    .children(self.update_button(cx))
+                    .child(self.version(cx)),
+            )
     }
 }
 

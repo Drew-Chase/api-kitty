@@ -4,17 +4,23 @@ use super::Shell;
 use super::overlay::OverlayKind;
 use super::workbench::PanelKind;
 use crate::commands::{
-    CancelRequest, CloseSpec, NewEndpoint, NewSpec, OpenPalette, OpenSettings, OpenSpec, Quit, Redo, ResetLayout,
-    SaveSpec, SaveSpecAs, SendRequest, ToggleDocs, ToggleEndpoints, ToggleHistory, ToggleProblems, ToggleResponse,
-    Undo,
+    CancelRequest, CloseSpec, InstallUpdate, NewEndpoint, NewSpec, OpenPalette, OpenSettings, OpenSpec, Quit, Redo,
+    ResetLayout, SaveSpec, SaveSpecAs, SendRequest, ShowReleases, ToggleDocs, ToggleEndpoints, ToggleHistory,
+    ToggleProblems, ToggleResponse, Undo,
 };
-use crate::state::{OpenDocument, Workspace};
+use crate::state::{OpenDocument, Updates, Workspace};
 
 type DocumentCommand = fn(&mut Workspace, &Entity<OpenDocument>, &mut Context<Workspace>);
 
 pub fn quit(shell: &WeakEntity<Shell>, window: &mut Window, cx: &mut App) {
     after_typing(shell, window, cx, |shell, cx| {
-        shell.state.workspace.update(cx, Workspace::request_quit);
+        shell.state.request_quit(cx);
+    });
+}
+
+pub fn restart_to_update(shell: &WeakEntity<Shell>, window: &mut Window, cx: &mut App) {
+    after_typing(shell, window, cx, |shell, cx| {
+        shell.state.updates.update(cx, Updates::restart);
     });
 }
 
@@ -75,6 +81,10 @@ impl Shell {
         let root = root
             .on_action(cx.listener(|shell, _: &OpenPalette, window, cx| shell.toggle_palette(window, cx)))
             .on_action(cx.listener(|shell, _: &OpenSettings, window, cx| shell.open_settings(window, cx)))
+            .on_action(cx.listener(|shell, _: &ShowReleases, window, cx| shell.open_releases(window, cx)))
+            .on_action(cx.listener(|shell, _: &InstallUpdate, _, cx| {
+                shell.state.updates.update(cx, Updates::install);
+            }))
             .on_action(cx.listener(|shell, _: &ResetLayout, window, cx| shell.reset_layout(window, cx)));
         let root = toggles::<ToggleEndpoints>(root, PanelKind::Explorer, cx);
         let root = toggles::<ToggleResponse>(root, PanelKind::Response, cx);

@@ -21,6 +21,7 @@ kitten_contract.workspace = true
 kitten_http.workspace = true
 kitten_storage.workspace = true
 kitten_ui.workspace = true
+kitten_update.workspace = true
 anyhow.workspace = true
 async-channel.workspace = true
 base64.workspace = true

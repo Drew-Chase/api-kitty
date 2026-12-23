@@ -1,4 +1,5 @@
 mod memory_store;
+mod releases;
 mod server;
 
 use std::cell::{Cell, RefCell};
@@ -19,6 +20,7 @@ use crate::services::Services;
 use crate::state::{AppState, OpenDocument, OperationKey, RequestSession, Snapshot};
 
 pub use memory_store::MemoryStore;
+pub use releases::{releases, version};
 pub use server::{MockServer, Reply};
 
 pub const SPEC: &str = "\

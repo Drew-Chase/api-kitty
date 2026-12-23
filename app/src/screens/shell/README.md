@@ -25,6 +25,15 @@ The window frame, the dock layouts and the dialogs that sit above them.
 - On macOS the traffic lights sit inside the title bar and the logo starts to their right. That space closes up in
   full screen and with the system frame.
 
+## Updating
+
+- The app looks for releases when it starts and every six hours, unless "Check automatically" is off in the releases
+  window. A failed check stays quiet and shows only in that window.
+- "Update Available" downloads and installs, then restarts through the same question about unsaved edits as quitting.
+  Choosing to keep editing leaves a "Restart to Update" button.
+- Quitting by hand never starts the new version. Only the restart does.
+- `API_KITTEN_RELEASES` points debug builds at another release server for testing. Release builds ignore it.
+
 ## Docking
 
 - Panels are created once and shared by the views. Views are built when first shown, but

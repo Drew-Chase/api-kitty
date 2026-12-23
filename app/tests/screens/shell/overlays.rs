@@ -128,3 +128,13 @@ fn a_question_is_not_replaced_by_other_dialogs(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("escape");
     assert_eq!(overlay(&shell, cx), None);
 }
+
+#[gpui_kit::test]
+fn the_version_in_the_status_bar_opens_the_releases(cx: &mut TestAppContext) {
+    let app = TestApp::start(cx);
+    let (shell, cx) = open_shell(&app, cx);
+    let label = format!("v{}", env!("CARGO_PKG_VERSION"));
+    click(&label, cx);
+    draw(cx);
+    assert_eq!(overlay(&shell, cx), Some(OverlayKind::Releases));
+}

@@ -4,7 +4,7 @@ use kitten_ui::{dock::WindowEdge, prelude::*};
 use super::Shell;
 use crate::commands::{
     self, CancelRequest, CloseSpec, Command, NewEndpoint, NewSpec, OpenPalette, OpenSettings, OpenSpec, Quit, Redo,
-    ResetLayout, SaveSpec, SaveSpecAs, SendRequest, Undo,
+    ResetLayout, SaveSpec, SaveSpecAs, SendRequest, ShowReleases, Undo,
 };
 use crate::state::{OpenDocument, View, Workspace};
 
@@ -153,6 +153,9 @@ impl Shell {
         Menu::new()
             .item(open_sample)
             .item(MenuItem::new("Project page").on_select(|_, _, cx| cx.open_url(PROJECT_PAGE)))
+            .item(MenuItem::new("Releases and updates").on_select(|_, window, cx| {
+                window.dispatch_action(Box::new(ShowReleases), cx);
+            }))
             .separator()
             .item(MenuItem::new(concat!("Version ", env!("CARGO_PKG_VERSION"))).disabled(true))
     }
