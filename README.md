@@ -14,15 +14,30 @@ API Kitten is in early development. [CHANGELOG.md](CHANGELOG.md) lists what each
 - **Comments and key order survive saving.** Saving changes only the lines that were edited. Indentation and line endings stay as they were.
 - **Secrets stay in the system keychain.** Tokens and passwords are never written to a spec, to request history or to logs.
 
+## Importing collections
+
+**File > Import collections** turns a collection into a new OpenAPI 3.1 spec, which stays unsaved until you save it.
+
+| From | What you can import |
+| --- | --- |
+| Bruno | Collections on this computer, a collection's folder, or an exported file |
+| Postman | Collections in your account, with an API key, or an exported file |
+| Insomnia | Collections on this computer, or an exported file |
+
+Passwords, tokens and other values that look like secrets are left out, and the summary names each one. A secret with an ordinary name can't be recognized, so check the spec before you share it. Scripts, tests and gRPC or WebSocket requests are not imported. The Flatpak can't see other apps' files, so choose a file there.
+
+[crates/import/README.md](crates/import/README.md) has the conversion rules.
+
 ## Free and Pro
 
 Pro is planned, and none of its features are built yet.
 
 | Free | Pro |
 | --- | --- |
-| Sending requests | Import from Postman, Insomnia and Bruno |
-| Editing specs | Secret storage in password managers such as 1Password and Bitwarden |
-| Secrets kept for the session | Accounts with cloud sync |
+| Sending requests | Secret storage in password managers such as 1Password and Bitwarden |
+| Editing specs | Accounts with cloud sync |
+| Import from Postman, Insomnia and Bruno | |
+| Secrets kept for the session | |
 | Themes | |
 | Accessibility settings | |
 

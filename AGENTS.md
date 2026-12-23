@@ -25,7 +25,7 @@ Key facts:
   lives in local app data and is **never** written to the spec.
 - **Design:** `.design/tokens.json` is the source of truth for colors. Pixel-art
   chrome, clean monospace for code and data, dark and light themes, dockable panels.
-- **Status:** every screen is built, and v0.1.0 is the first release. See "Current Work" below.
+- **Status:** every screen is built, and v0.2.0 is the newest release. See "Current Work" below.
 - **Decided on 2026-12-22:** OpenAPI 3.0 and 3.1; saving keeps YAML comments and key
   order; secrets go in the system keychain; `reqwest` sends requests; no code comments;
   a free edition and a paid Pro edition under the custom license in [LICENSE](LICENSE).
@@ -45,7 +45,9 @@ Read this first when starting on a new machine or in a new session. Keep it curr
   releases, is public. Downloads are checked against checksums but not signed.
 - **Library licenses:** run `just licenses` and commit the result after every dependency change, or CI fails. See
   [packaging/README.md](packaging/README.md).
-- **Not tested yet:** updating on Windows and macOS and through `.deb` and `.rpm`, the setup program's update mode, using the app on Windows or macOS (including the window buttons and the space for
+- **Import:** Bruno, Postman and Insomnia collections become new specs through `crates/import`. It is free, not Pro. Its
+  [README.md](crates/import/README.md) has the conversion rules and limits.
+- **Not tested yet:** importing with a real Postman account or from a real Insomnia installation, updating on Windows and macOS and through `.deb` and `.rpm`, the setup program's update mode, using the app on Windows or macOS (including the window buttons and the space for
   the traffic lights there), the system keychain, the window buttons and dragging on a real desktop, screen readers, and running the MSI, macOS,
   Flatpak and ARM packages. CI does run the tests on Windows and macOS.
 - **Running it safely:** set `API_KITTEN_SECRETS=session` to stay off the system keychain,

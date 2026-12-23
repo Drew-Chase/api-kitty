@@ -7,6 +7,7 @@ One Cargo workspace. Libraries never depend on the app, and only `ui` and `app` 
 | `app` | `api-kitten` | The desktop app: windows, screens, dock layout, wiring |
 | `crates/spec` | `kitten_spec` | Opening, editing, validating and saving OpenAPI documents |
 | `crates/contract` | `kitten_contract` | JSON Schema: checking responses against the spec, making examples |
+| `crates/import` | `kitten_import` | Finding Bruno, Postman and Insomnia collections and turning them into documents |
 | `crates/http` | `kitten_http` | Sending requests: cancel, timeouts, limits, timing |
 | `crates/storage` | `kitten_storage` | Local app data: settings, recent files, history, layouts, secrets |
 | `crates/update` | `kitten_update` | Finding new versions on GitHub and installing them |
@@ -60,6 +61,8 @@ impl Document {
     pub fn parse(text: impl Into<String>, format: Format) -> Result<Self, SpecError>;
     pub fn open(path: &Path) -> Result<Self, SpecError>;
     pub fn new_spec(title: &str, format: Format) -> Self;
+    pub fn imported(content: serde_json::Value, format: Format) -> Result<Self, SpecError>;
+    pub fn imported_text(text: String, format: Format) -> Result<Self, SpecError>;
     pub fn save(&mut self) -> Result<(), SpecError>;
     pub fn overwrite(&mut self) -> Result<(), SpecError>;
     pub fn save_as(&mut self, path: &Path) -> Result<(), SpecError>;
@@ -102,6 +105,8 @@ impl Document {
     pub fn apply_fix(&mut self, fix: &Fix) -> Result<(), SpecError>;
 }
 
+pub fn parse_value(text: &str, format: Format) -> Result<serde_json::Value, SpecError>;
+
 pub enum Method { Get, Post, Put, Patch, Delete, Head, Options, Trace }
 pub struct Operation { pub pointer: Pointer, pub method: Method, pub path: String, pub operation_id: Option<String>, pub summary: Option<String>, pub description: Option<String>, pub tags: Vec<String>, pub deprecated: bool, pub parameters: Vec<Parameter>, pub request_body: Option<RequestBody>, pub responses: Vec<Response>, pub security: Vec<Vec<SecurityRequirement>> }
 pub enum ParameterLocation { Path, Query, Header, Cookie }
@@ -120,7 +125,7 @@ pub struct Problem { pub severity: Severity, pub message: String, pub pointer: P
 pub struct Fix { pub label: String, .. }
 ```
 
-Lines count from 1. A document with a syntax error keeps its last good `value`, and edits other than `set_text`, `undo` and `redo` return `SpecError::Syntax` until it is fixed. `parse` and `open` accept such files too, so they can be fixed in the source view. Swagger 2 files are refused.
+Lines count from 1. A document with a syntax error keeps its last good `value`, and edits other than `set_text`, `undo` and `redo` return `SpecError::Syntax` until it is fixed. `parse` and `open` accept such files too, so they can be fixed in the source view. Swagger 2 files are refused. Imported documents have no file, count as unsaved and can't be undone to an empty one. `parse_value` reads other apps' YAML with the same limits as specs.
 
 What the app must do:
 
@@ -226,6 +231,31 @@ What the app must do:
 - Save and remove secrets with `save_secret` and `remove_secret`, which keep a list of their names, never their values.
   `forget_secrets` deletes everything listed plus the keys given to it. `forget_spec` clears only history and drafts.
 - Test with `open_at` and `SessionStore`. `API_KITTEN_DATA_DIR` moves the files, and `API_KITTEN_SECRETS=session` keeps the app away from the keychain.
+
+### kitten_import
+
+```rust
+pub fn find_bruno(config: &Path) -> Listing;
+pub fn find_insomnia(config: &Path) -> Result<Listing, ImportError>;
+impl PostmanClient {
+    pub fn new(http: Arc<HttpClient>, region: PostmanRegion, key: Secret) -> Self;
+    pub async fn list(&self) -> Result<Listing, ImportError>;
+    pub async fn fetch(&self, uid: &str) -> Result<Loaded, ImportError>;
+}
+pub struct Listing { pub is_installed: bool, pub collections: Vec<Listed>, pub missing: usize }
+pub struct Listed { pub name: String, pub detail: String, pub origin: Origin }
+pub enum Origin { BrunoFolder(PathBuf), InsomniaData { folder: PathBuf, workspace: String }, Postman(String), File(PathBuf) }
+
+pub fn load(origin: &Origin) -> Result<Vec<Loaded>, ImportError>;
+impl Loaded {
+    pub fn name(&self) -> &str;
+    pub fn convert(&self, format: Format) -> Result<Imported, ImportError>;
+}
+pub struct Imported { pub name: String, pub document: Document, pub report: Report }
+pub struct Report { pub requests: usize, pub endpoints: usize, pub notes: Vec<Note> }
+```
+
+`config` is the folder where other apps keep their settings. Everything but `PostmanClient` blocks, so call it off the UI thread. A file can hold several collections. Notes name what was left out and never hold a secret's value.
 
 ### kitten_update
 
