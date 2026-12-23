@@ -2,9 +2,11 @@ use std::time::Duration;
 
 use kitten_contract::CheckOutcome;
 use kitten_http::{Bytes, HttpError, HttpResponse, Secret};
+use kitten_spec::Method;
 
 use super::{Answer, FailureKind, ResponseBody, SendFailure};
 use crate::request::Redactor;
+use crate::state::OperationKey;
 use crate::support::{SPEC, get_cat, snapshot};
 
 fn response(body: &'static [u8], truncated: bool) -> HttpResponse {
@@ -58,4 +60,13 @@ fn failures_do_not_show_secrets() {
     let failure = SendFailure::of(&HttpError::Other("refused s3cret".to_owned()), &redactor);
     assert_eq!(failure.kind, FailureKind::Other);
     assert_eq!(failure.message, "The request failed: refused hidden.");
+}
+
+#[test]
+fn a_head_response_is_not_reported_as_empty() {
+    let text = SPEC.replace("    get:\n      tags: [cats]", "    head:\n      tags: [cats]");
+    let key = OperationKey::new(Method::Head, "/cats/{catId}");
+    let answer = Answer::read(&snapshot(&text), &key, response(b"", false), Redactor::default());
+    let checks = answer.report.unwrap().checks;
+    assert!(checks.iter().all(|check| check.outcome != CheckOutcome::Failed));
 }

@@ -139,7 +139,7 @@ pub fn validate(root: &Value, schema: &Value, instance: &Value, dialect: Dialect
 pub fn example(root: &Value, schema: &Value, dialect: Dialect) -> Value;
 pub fn request_example(root: &Value, schema: &Value, dialect: Dialect) -> Value;
 pub fn type_label(root: &Value, schema: &Value) -> String;
-pub struct ReceivedResponse<'a> { pub status: u16, pub headers: &'a [(String, String)], pub body: &'a [u8] }
+pub struct ReceivedResponse<'a> { pub method: &'a str, pub status: u16, pub headers: &'a [(String, String)], pub body: &'a [u8] }
 pub enum CheckOutcome { Passed, Failed, Skipped }
 pub struct Check { pub title: String, pub outcome: CheckOutcome, pub details: Vec<String> }
 pub struct ResponseReport { pub described: bool, pub checks: Vec<Check> }

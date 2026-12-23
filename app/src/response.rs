@@ -78,7 +78,9 @@ impl Answer {
 fn report(snapshot: &Snapshot, operation: &OperationKey, response: &HttpResponse) -> Option<ResponseReport> {
     let described = snapshot.outline.operation(operation)?;
     let value: &Value = snapshot.document.get(&described.pointer)?;
+    let method = described.method.to_string();
     let received = ReceivedResponse {
+        method: &method,
         status: response.status,
         headers: &response.headers,
         body: &response.body,

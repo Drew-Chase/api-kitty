@@ -6,6 +6,7 @@ use super::*;
 fn only_required_headers_are_checked() {
     let root = json!({"H": {"required": true}});
     let received = ReceivedResponse {
+        method: "GET",
         status: 200,
         headers: &[],
         body: &[],
