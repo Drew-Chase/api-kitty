@@ -9,6 +9,7 @@ One Cargo workspace. Libraries never depend on the app, and only `ui` and `app` 
 | `crates/contract` | `kitten_contract` | JSON Schema: checking responses against the spec, making examples |
 | `crates/http` | `kitten_http` | Sending requests: cancel, timeouts, limits, timing |
 | `crates/storage` | `kitten_storage` | Local app data: settings, recent files, history, layouts, secrets |
+| `crates/update` | `kitten_update` | Finding new versions on GitHub and installing them |
 | `crates/ui` | `kitten_ui` | Theme, fonts, pixel drawing, icons, mascot, controls |
 | `tools/packager` | `packager` | Icons and staging for installers and packages |
 
@@ -208,7 +209,7 @@ pub struct SpecKey(..);
 impl SpecKey { pub fn for_path(path: &Path) -> Self; }
 pub trait SecretStore: Send + Sync { fn get(&self, key: &SecretKey) -> Result<Option<String>, StorageError>; fn set(&self, key: &SecretKey, value: &str) -> Result<(), StorageError>; fn remove(&self, key: &SecretKey) -> Result<(), StorageError>; fn persists(&self) -> bool; }
 pub struct SecretKey { pub spec: SpecKey, pub scheme: String, pub field: String }
-pub struct Settings { pub theme: ThemeChoice, pub interface_font: InterfaceFont, pub code_font_size: u16, pub reduce_motion: bool, pub show_mascot: bool, pub request_timeout_seconds: u64, pub follow_redirects: bool, pub verify_tls: bool }
+pub struct Settings { pub theme: ThemeChoice, pub interface_font: InterfaceFont, pub code_font_size: u16, pub reduce_motion: bool, pub show_mascot: bool, pub request_timeout_seconds: u64, pub follow_redirects: bool, pub verify_tls: bool, pub check_for_updates: bool }
 pub enum ThemeChoice { System, Dark, Light }
 pub enum InterfaceFont { Pixel, ClearMono, System }
 pub struct RecentFile { pub path: PathBuf, pub title: String, pub opened_at: jiff::Timestamp, pub endpoint_count: Option<u32> }
@@ -225,6 +226,23 @@ What the app must do:
 - Save and remove secrets with `save_secret` and `remove_secret`, which keep a list of their names, never their values.
   `forget_secrets` deletes everything listed plus the keys given to it. `forget_spec` clears only history and drafts.
 - Test with `open_at` and `SessionStore`. `API_KITTEN_DATA_DIR` moves the files, and `API_KITTEN_SECRETS=session` keeps the app away from the keychain.
+
+### kitten_update
+
+```rust
+pub struct ReleaseSource { .. }
+impl ReleaseSource {
+    pub fn github(owner: impl Into<String>, repository: impl Into<String>) -> Self;
+    pub fn fetch(&self) -> Result<Releases, UpdateError>;
+}
+impl Releases {
+    pub fn all(&self) -> &[Release];
+    pub fn update_for(&self, current: &Version) -> Option<&Release>;
+}
+impl Installation { pub fn detect() -> Self; }
+pub fn install(source: &ReleaseSource, release: &Release, installation: &Installation, on_progress: impl Fn(f32)) -> Result<Finish, UpdateError>;
+impl Finish { pub fn start(&self) -> Result<(), UpdateError>; }
+```
 
 ### kitten_ui
 
