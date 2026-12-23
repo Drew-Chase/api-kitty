@@ -8,7 +8,7 @@ use gpui_kit::{App, AppContext, AsyncApp, TitlebarOptions, WindowOptions, point,
 
 use crate::file_picker::SystemFilePicker;
 use crate::screens::shell::Shell;
-use crate::services::{Backend, Services};
+use crate::services::{Backend, Services, folder_of_other_apps};
 use crate::state::AppState;
 use crate::{APP_ID, commands, screens, window_frame};
 
@@ -46,6 +46,7 @@ async fn start(spec: Option<PathBuf>, cx: &mut AsyncApp) -> anyhow::Result<()> {
     let backend = cx.background_spawn(async { Backend::open() }).await?;
     let (state, opening) = cx.update(|cx| {
         let services = Services::new(backend.storage, backend.http, cx.background_executor());
+        let services = services.with_other_apps(folder_of_other_apps());
         let state = AppState::start(services, backend.settings, Rc::new(SystemFilePicker), cx);
         commands::register(cx);
         let opening = open_window(state.clone(), cx);

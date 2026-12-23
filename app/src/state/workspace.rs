@@ -103,6 +103,20 @@ impl Workspace {
         workspace
     }
 
+    pub(super) fn services(&self) -> &Services {
+        &self.services
+    }
+
+    #[cfg(test)]
+    pub fn set_other_apps(&mut self, folder: Option<std::path::PathBuf>) {
+        self.services.other_apps = folder;
+    }
+
+    #[cfg(test)]
+    pub fn set_postman_address(&mut self, address: String) {
+        self.services.postman_address = Some(address);
+    }
+
     pub fn documents(&self) -> impl Iterator<Item = &Entity<OpenDocument>> {
         self.documents.iter().map(|entry| &entry.document)
     }

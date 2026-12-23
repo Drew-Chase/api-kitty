@@ -14,7 +14,7 @@ use kitten_ui::prelude::*;
 use kitten_ui::progress::StepProgress;
 use kitten_ui::scroll;
 
-use crate::commands::NewSpec;
+use crate::commands::{ImportCollections, NewSpec};
 use crate::state::{AppState, RecentSpec, WorkspaceEvent};
 use recent::recent_item;
 use when::describe_age;
@@ -146,6 +146,7 @@ impl Welcome {
             .child(subheading("Recent files"))
             .child(recent_card(rows, cx))
             .child(drop_zone(cx))
+            .child(import_line(cx))
     }
 
     fn recent_rows(
@@ -204,4 +205,15 @@ fn drop_zone(cx: &mut Context<Welcome>) -> impl IntoElement + use<> {
         .items_center()
         .justify_center()
         .child(note("Drop an OpenAPI v3 file here, JSON or YAML").color(colors.muted))
+}
+
+fn import_line(cx: &mut Context<Welcome>) -> impl IntoElement + use<> {
+    let import = Button::new("import", "Import")
+        .icon(Icon::Inbox)
+        .on_click(|_, window, cx| window.dispatch_action(Box::new(ImportCollections), cx));
+    line()
+        .gap(px(12.))
+        .child(note("Coming from Bruno, Postman or Insomnia?").color(cx.colors().muted))
+        .child(spacer())
+        .child(import)
 }

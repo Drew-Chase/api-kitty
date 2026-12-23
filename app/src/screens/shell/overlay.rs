@@ -5,6 +5,7 @@ use gpui_kit::{
 
 use super::Shell;
 use crate::screens::dialogs::{NewEndpointDialog, NewSpecDialog, SaveConflictDialog, UnsavedChangesDialog};
+use crate::screens::import::ImportDialog;
 use crate::screens::palette::{Palette, PaletteEvent};
 use crate::screens::releases::ReleasesDialog;
 use crate::screens::settings::SettingsDialog;
@@ -16,6 +17,7 @@ pub enum OverlayKind {
     Settings,
     Releases,
     NewSpec,
+    Import,
     NewEndpoint,
     UnsavedChanges,
     SaveConflict,
@@ -92,6 +94,15 @@ impl Shell {
             let state = self.state.clone();
             self.open_dialog(OverlayKind::NewSpec, Vec::new(), window, cx, |window, cx| {
                 NewSpecDialog::new(state, window, cx)
+            });
+        }
+    }
+
+    pub(super) fn open_import(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.accepts_commands() {
+            let state = self.state.clone();
+            self.open_dialog(OverlayKind::Import, Vec::new(), window, cx, |window, cx| {
+                ImportDialog::new(&state, window, cx)
             });
         }
     }

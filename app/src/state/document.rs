@@ -163,8 +163,12 @@ impl OpenDocument {
     }
 
     pub fn file_name(&self) -> String {
-        let name = self.path().and_then(Path::file_name);
-        name.map_or_else(|| UNTITLED.to_owned(), |name| name.to_string_lossy().into_owned())
+        let title = self.outline().title.trim();
+        match self.path().and_then(Path::file_name) {
+            Some(name) => name.to_string_lossy().into_owned(),
+            None if title.is_empty() => UNTITLED.to_owned(),
+            None => title.to_owned(),
+        }
     }
 
     pub fn is_dirty(&self) -> bool {

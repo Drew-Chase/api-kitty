@@ -1,5 +1,6 @@
 mod appearance;
 mod document;
+mod import;
 mod session;
 mod settings;
 mod snapshot;
@@ -19,6 +20,7 @@ pub use document::{
     ChangeKind, ChangeOrigin, ChangedPlace, DiskState, DocumentEvent, EditError, OpenDocument, Resend, SaveOutcome,
     UnsavedChange,
 };
+pub use import::{Import, ImportResult, ImportSource, ImportStep, Search};
 pub use session::{Exchange, RequestSession, SessionEvent};
 pub use settings::{AppSettings, SettingsEvent};
 pub use snapshot::{OperationKey, Outline, Snapshot};
@@ -51,6 +53,12 @@ impl AppState {
 
     pub fn global(cx: &App) -> &Self {
         cx.global::<Self>()
+    }
+
+    pub fn new_import(&self, cx: &mut App) -> Entity<Import> {
+        let services = self.workspace.read(cx).services().clone();
+        let workspace = self.workspace.clone();
+        cx.new(|cx| Import::new(workspace, services, cx))
     }
 
     pub fn request_quit(&self, cx: &mut App) {

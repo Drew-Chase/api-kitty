@@ -42,6 +42,18 @@ impl Workspace {
         self.picker.choose_file()
     }
 
+    pub fn choose_collection(&self) -> Choice {
+        self.picker.choose_collection()
+    }
+
+    pub fn choose_folder(&self) -> Choice {
+        self.picker.choose_folder()
+    }
+
+    pub(crate) fn add_imported(&mut self, snapshot: Snapshot, cx: &mut Context<Self>) {
+        self.add(snapshot, LocalData::default(), cx);
+    }
+
     pub fn choose_and_open(&mut self, cx: &mut Context<Self>) {
         let choosing = self.picker.choose_spec();
         cx.spawn(async move |workspace, cx| {

@@ -3,8 +3,8 @@ use kitten_ui::{dock::WindowEdge, prelude::*};
 
 use super::Shell;
 use crate::commands::{
-    self, CancelRequest, CloseSpec, Command, NewEndpoint, NewSpec, OpenPalette, OpenSettings, OpenSpec, Quit, Redo,
-    ResetLayout, SaveSpec, SaveSpecAs, SendRequest, ShowReleases, Undo,
+    self, CancelRequest, CloseSpec, Command, ImportCollections, NewEndpoint, NewSpec, OpenPalette, OpenSettings,
+    OpenSpec, Quit, Redo, ResetLayout, SaveSpec, SaveSpecAs, SendRequest, ShowReleases, Undo,
 };
 use crate::state::{OpenDocument, View, Workspace};
 
@@ -66,6 +66,7 @@ impl Shell {
         let menu = Menu::new()
             .item(context.item("New spec", NewSpec, cx))
             .item(context.item("Open a spec", OpenSpec, cx))
+            .item(context.item("Import collections", ImportCollections, cx))
             .separator();
         self.with_open_specs(menu, cx)
             .item(context.document_item("Save", SaveSpec, cx))

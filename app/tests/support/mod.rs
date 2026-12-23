@@ -107,6 +107,14 @@ impl FilePicker for FakePicker {
         self.choice()
     }
 
+    fn choose_collection(&self) -> Choice {
+        self.choice()
+    }
+
+    fn choose_folder(&self) -> Choice {
+        self.choice()
+    }
+
     fn choose_save_path(&self, _: &str, _: Format) -> Choice {
         self.choice()
     }

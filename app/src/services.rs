@@ -1,5 +1,7 @@
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use directories::BaseDirs;
 use gpui_kit::BackgroundExecutor;
 use kitten_http::HttpClient;
 use kitten_storage::{SessionStore, Settings, Storage};
@@ -7,6 +9,7 @@ use thiserror::Error;
 
 use crate::worker::Worker;
 
+const FLATPAK_MARK: &str = "/.flatpak-info";
 const SECRETS_NOT_KEPT: &str = "No system keychain is available, so secrets last until you close the app.";
 
 #[derive(Debug, Error)]
@@ -59,6 +62,8 @@ pub struct Services {
     pub(crate) secrets: Worker<Arc<Storage>>,
     pub(crate) http: Arc<HttpClient>,
     pub(crate) keeps_secrets: bool,
+    pub(crate) other_apps: Option<PathBuf>,
+    pub(crate) postman_address: Option<String>,
 }
 
 impl Services {
@@ -69,6 +74,22 @@ impl Services {
             files: Worker::new(Arc::clone(&storage), executor),
             secrets: Worker::new(storage, executor),
             http: Arc::new(http),
+            other_apps: None,
+            postman_address: None,
         }
     }
+
+    pub fn with_other_apps(self, folder: Option<PathBuf>) -> Self {
+        Self {
+            other_apps: folder,
+            ..self
+        }
+    }
+}
+
+pub fn folder_of_other_apps() -> Option<PathBuf> {
+    if Path::new(FLATPAK_MARK).exists() {
+        return None;
+    }
+    BaseDirs::new().map(|folders| folders.config_dir().to_owned())
 }

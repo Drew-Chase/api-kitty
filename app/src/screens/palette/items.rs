@@ -109,6 +109,7 @@ pub fn uses_text(count: usize) -> String {
 fn command_icon(action_name: &str) -> Icon {
     match action_name.rsplit("::").next().unwrap_or_default() {
         "NewSpec" | "NewEndpoint" => Icon::Plus,
+        "ImportCollections" => Icon::Inbox,
         "OpenSettings" => Icon::Gear,
         "ResetLayout" | "ToggleEndpoints" | "ToggleResponse" | "ToggleDocs" | "ToggleHistory" | "ToggleProblems" => {
             Icon::Layout

@@ -38,6 +38,7 @@ Each folder holds the views of one screen, and some have a README with the reaso
 | `source_view` | `SourcePanel`, `FormPanel` | 05 |
 | `servers` | `ServersPanel`, `AuthPanel` | 06 |
 | `settings` | `SettingsDialog` | 09b |
+| `import` | `ImportDialog`: choosing collections, and what was left out | none |
 | `releases` | `ReleasesDialog`: every release and its notes | none |
 | `palette` | `Palette` | 09a |
 | `dialogs` | `UnsavedChangesDialog`, `SaveConflictDialog`, `NewSpecDialog`, `NewEndpointDialog` | 09c |
@@ -112,6 +113,7 @@ Also subscribe to the workspace and call `follow_active_document` on `ActiveDocu
 |---|---|
 | `open(path)`, `choose_and_open()` | A spec that is already open is shown instead |
 | `choose_file()` | Asks for any file, such as one to send. Returns the `Choice` to await |
+| `choose_collection()`, `choose_folder()` | The same, for the import dialog |
 | `create(title, format)`, `open_sample()` | A spec without a file |
 | `activate(&document)`, `show_view(view)` | |
 | `save(&document)`, `save_as(&document)` | `Task<SaveOutcome>`. `save` asks for a path when there is none |
@@ -127,6 +129,18 @@ Also subscribe to the workspace and call `follow_active_document` on `ActiveDocu
 `ViewChanged`, `ConfirmClose(document)`, `ConfirmQuit(documents)`, `SaveConflict(document)`, `Notice(Notice)`.
 
 Failures from documents, vaults and settings all arrive as `Notice`. Screens don't need to show them again.
+
+## Import
+
+`state.new_import(cx)` makes an `Import` for one dialog. Closing the dialog drops it, which stops the work and forgets the
+Postman key. Specs that were already opened stay open.
+
+- `show(source)` looks for that app's collections, and `look_in_postman(key, region)` lists an account's.
+- `choose(origins, chosen)` marks collections. `import_chosen`, `choose_file` and `choose_folder` import them one at a
+  time, so one failure doesn't stop the rest.
+- `search()`, `step()` and `results()` are what the dialog draws.
+- `Services::with_other_apps` says where other apps keep their data. Tests leave it empty, so they never read a real one,
+  and so does the Flatpak, which can't see it.
 
 ## OpenDocument
 

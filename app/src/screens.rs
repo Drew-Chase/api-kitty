@@ -3,6 +3,7 @@ pub mod docs;
 pub mod endpoint_editor;
 pub mod explorer;
 pub mod history;
+pub mod import;
 pub mod palette;
 pub mod problems;
 pub mod releases;

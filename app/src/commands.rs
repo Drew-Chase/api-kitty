@@ -7,6 +7,7 @@ actions!(
     kitten,
     [
         OpenSpec,
+        ImportCollections,
         NewSpec,
         SaveSpec,
         SaveSpecAs,
@@ -77,6 +78,7 @@ pub fn all() -> Vec<Command> {
     vec![
         Command::new("Open a spec", "mod-o", OpenSpec),
         Command::new("Create a spec", "mod-shift-n", NewSpec),
+        Command::new("Import collections", None, ImportCollections),
         Command::new("Save", "mod-s", SaveSpec),
         Command::new("Save as", "mod-shift-s", SaveSpecAs),
         Command::new("Close spec", "mod-w", CloseSpec),
