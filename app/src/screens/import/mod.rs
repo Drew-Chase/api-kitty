@@ -1,4 +1,5 @@
 mod choosing;
+mod placing;
 mod report;
 mod view;
 
@@ -29,6 +30,7 @@ pub struct ImportDialog {
     region: usize,
     format: usize,
     rows: UniformListScrollHandle,
+    places: UniformListScrollHandle,
     report: ListState,
     lines: Vec<Line>,
     expanded: HashSet<(usize, NoteKind)>,
@@ -66,6 +68,7 @@ impl ImportDialog {
             region: 0,
             format: 0,
             rows: UniformListScrollHandle::new(),
+            places: UniformListScrollHandle::new(),
             report: ListState::new(0, ListAlignment::Top, px(OVERDRAW)),
             lines: Vec::new(),
             expanded: HashSet::new(),

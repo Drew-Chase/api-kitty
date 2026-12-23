@@ -12,14 +12,14 @@ use crate::state::{Import, ImportStep};
 
 const WIDTH: f32 = 780.;
 const HEIGHT: f32 = 440.;
-const CHECK_FIRST: &str = "Each collection is open as an unsaved spec. Values that look like secrets were left out, but \
+const CHECK_FIRST: &str = "The specs are open. Values that look like secrets were left out, but \
                            one with an ordinary name can't be recognized, so look through each spec before you share it.";
 const NOTHING_IMPORTED: &str = "Nothing was imported.";
 
 impl ImportDialog {
-    fn importing(&self, done: usize, total: usize) -> AnyElement {
+    fn working(&self, what: &str, done: usize, total: usize) -> AnyElement {
         let place = (done + 1).min(total);
-        EmptyState::new(Mascot::Sending, format!("Importing {place} of {total}"))
+        EmptyState::new(Mascot::Sending, format!("{what} {place} of {total}"))
             .detail(StepProgress::new("importing").fraction(done as f32 / total.max(1) as f32))
             .into_any_element()
     }
@@ -59,7 +59,12 @@ impl ImportDialog {
         let (muted, failure) = (colors.muted, colors.server);
         match self.lines.get(index) {
             None => div().into_any_element(),
-            Some(Line::Collection { name, summary, failed }) => column()
+            Some(Line::Collection {
+                name,
+                summary,
+                file,
+                failed,
+            }) => column()
                 .w_full()
                 .gap(px(4.))
                 .px(px(14.))
@@ -71,6 +76,10 @@ impl ImportDialog {
                         .wrap()
                         .color(if *failed { failure } else { muted }),
                 )
+                .children(file.as_ref().map(|file| match file {
+                    Ok(saved) => note(saved.clone()).wrap().color(muted),
+                    Err(problem) => note(problem.clone()).wrap().color(failure),
+                }))
                 .into_any_element(),
             Some(&Line::Group {
                 result,
@@ -96,7 +105,9 @@ impl ImportDialog {
     fn footer(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         match self.import.read(cx).step() {
             ImportStep::Choosing => self.choosing_footer(cx),
-            ImportStep::Importing { .. } => {
+            ImportStep::Placing => self.placing_footer(cx),
+            ImportStep::Saving { .. } => Vec::new(),
+            ImportStep::Reading { .. } => {
                 let cancel = Button::new("cancel-import", "Cancel")
                     .on_click(cx.listener(|dialog, _, _, cx| dialog.import.update(cx, Import::cancel)));
                 vec![spacer().into_any_element(), cancel.into_any_element()]
@@ -121,7 +132,9 @@ impl Render for ImportDialog {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let body = match self.import.read(cx).step() {
             ImportStep::Choosing => self.choosing(cx),
-            ImportStep::Importing { done, total } => self.importing(done, total),
+            ImportStep::Reading { done, total } => self.working("Reading", done, total),
+            ImportStep::Placing => self.placing(cx),
+            ImportStep::Saving { done, total } => self.working("Saving", done, total),
             ImportStep::Finished => self.finished(cx),
         };
         let dialog = Dialog::new("import", "Import collections")

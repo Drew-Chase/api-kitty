@@ -1,4 +1,5 @@
 use std::collections::HashSet;
+use std::path::PathBuf;
 
 use kitten_import::{NoteKind, Report};
 
@@ -16,6 +17,7 @@ pub enum Line {
     Collection {
         name: String,
         summary: String,
+        file: Option<Result<String, String>>,
         failed: bool,
     },
     Group {
@@ -42,13 +44,17 @@ pub fn title(kind: NoteKind) -> &'static str {
 pub fn lines(results: &[ImportResult], expanded: &HashSet<(usize, NoteKind)>) -> Vec<Line> {
     let mut lines = Vec::new();
     for (index, result) in results.iter().enumerate() {
-        let (summary, notes) = match &result.outcome {
-            Ok(report) => (summary(report), report.notes.as_slice()),
-            Err(error) => (error.clone(), [].as_slice()),
+        let (summary, file, notes) = match &result.outcome {
+            Ok(opened) => {
+                let report = &opened.report;
+                (summary(report), Some(file(&opened.saved)), report.notes.as_slice())
+            }
+            Err(error) => (error.clone(), None, [].as_slice()),
         };
         lines.push(Line::Collection {
             name: result.name.clone(),
             summary,
+            file,
             failed: result.outcome.is_err(),
         });
         for kind in KINDS {
@@ -73,6 +79,13 @@ pub fn lines(results: &[ImportResult], expanded: &HashSet<(usize, NoteKind)>) ->
         }
     }
     lines
+}
+
+fn file(saved: &Result<PathBuf, String>) -> Result<String, String> {
+    match saved {
+        Ok(path) => Ok(format!("Saved to {}", path.display())),
+        Err(problem) => Err(format!("Open, but not saved. {problem}")),
+    }
 }
 
 fn summary(report: &Report) -> String {

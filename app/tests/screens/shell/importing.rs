@@ -42,7 +42,7 @@ fn wait_to_see(label: &str, cx: &mut VisualTestContext) {
 }
 
 #[gpui_kit::test]
-fn collections_are_imported_and_ask_before_closing(cx: &mut TestAppContext) {
+fn collections_are_imported_and_saved_where_they_were_put(cx: &mut TestAppContext) {
     let app = TestApp::start(cx);
     let config = install_bruno(&app);
     app.state
@@ -54,6 +54,8 @@ fn collections_are_imported_and_ask_before_closing(cx: &mut TestAppContext) {
     wait_to_see("Alley", cx);
     click("Barn", cx);
     click("Select all", cx);
+    click("Continue with 2", cx);
+    wait_to_see("Import 2", cx);
     click("Import 2", cx);
     wait_to_see("Done", cx);
     click("Secrets left out", cx);
@@ -67,9 +69,12 @@ fn collections_are_imported_and_ask_before_closing(cx: &mut TestAppContext) {
     assert_eq!(documents.len(), 2);
     for document in &documents {
         assert!(!text(document, cx).contains("PLANTED"));
+        assert!(!document.read_with(cx, |document, _| document.is_dirty()));
     }
-    cx.simulate_keystrokes(CLOSE);
-    wait_for_overlay(&shell, Some(OverlayKind::UnsavedChanges), cx);
+    for (folder, file) in [("Alley", "alley.yaml"), ("Barn", "barn.yaml")] {
+        let saved = std::fs::read_to_string(app.path(folder).join(file)).unwrap();
+        assert!(saved.contains("x-apikitten-name") && !saved.contains("PLANTED"));
+    }
 }
 
 #[gpui_kit::test]

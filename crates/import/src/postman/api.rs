@@ -86,7 +86,7 @@ impl Client {
         }
         let answer = self.get(&format!("/collections/{uid}"), Vec::new()).await?;
         let collection = file::read(&answer).ok_or(ImportError::PostmanAnswer)?;
-        Ok(Loaded::collection(collection))
+        Ok(Loaded::from_postman(collection))
     }
 
     async fn get(&self, path: &str, query: Vec<(String, String)>) -> Result<Value, ImportError> {

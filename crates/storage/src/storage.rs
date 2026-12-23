@@ -14,6 +14,7 @@ use crate::files::versioned;
 use crate::secrets::preferred_store;
 use crate::{SecretStore, SpecKey, StorageError};
 
+const COLLECTIONS: &str = "collections";
 const SECRETS_LOCK: &str = ".secrets.lock";
 
 pub struct Storage {
@@ -33,6 +34,10 @@ impl Storage {
 
     pub fn secrets(&self) -> &dyn SecretStore {
         self.secrets.as_ref()
+    }
+
+    pub fn collections_folder(&self) -> PathBuf {
+        self.root.join(COLLECTIONS)
     }
 
     pub fn forget_spec(&self, spec: &SpecKey) -> Result<(), StorageError> {

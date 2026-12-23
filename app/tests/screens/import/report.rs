@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use kitten_import::{Note, NoteKind, Report};
 
 use super::{Line, lines};
-use crate::state::ImportResult;
+use crate::state::{ImportResult, OpenedSpec};
 
 fn result(notes: &[(NoteKind, &str)]) -> ImportResult {
     let notes = notes.iter().map(|(kind, detail)| Note {
@@ -13,10 +13,13 @@ fn result(notes: &[(NoteKind, &str)]) -> ImportResult {
     });
     ImportResult {
         name: "Whiskers".to_owned(),
-        outcome: Ok(Report {
-            requests: 3,
-            endpoints: 1,
-            notes: notes.collect(),
+        outcome: Ok(OpenedSpec {
+            report: Report {
+                requests: 3,
+                endpoints: 1,
+                notes: notes.collect(),
+            },
+            saved: Err("The disk is full.".to_owned()),
         }),
     }
 }
@@ -38,6 +41,7 @@ fn notes_are_grouped_and_shown_when_expanded() {
     let title = Line::Collection {
         name: "Whiskers".to_owned(),
         summary: "1 endpoint from 3 requests".to_owned(),
+        file: Some(Err("Open, but not saved. The disk is full.".to_owned())),
         failed: false,
     };
     let attention = group(NoteKind::NeedsAttention, 1, false);
@@ -59,6 +63,7 @@ fn a_failure_shows_its_reason() {
         [Line::Collection {
             name: "Broken".to_owned(),
             summary: "It can't be read.".to_owned(),
+            file: None,
             failed: true,
         }]
     );

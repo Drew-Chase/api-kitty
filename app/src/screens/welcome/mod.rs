@@ -1,4 +1,4 @@
-mod path;
+pub(super) mod path;
 mod recent;
 mod when;
 

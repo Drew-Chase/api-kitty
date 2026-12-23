@@ -10,7 +10,7 @@ mod variables;
 
 use std::collections::{HashMap, HashSet};
 
-use kitten_spec::{Document, Format, Method};
+use kitten_spec::{Document, Format, Method, NAME_KEY};
 use percent_encoding::percent_decode_str;
 use serde_json::{Map, Value, json};
 
@@ -425,6 +425,7 @@ impl<'a> Converter<'a> {
 
         let mut root = Map::new();
         root.insert("openapi".into(), json!("3.1.0"));
+        root.insert(NAME_KEY.into(), json!(title));
         root.insert("info".into(), Value::Object(info));
         let servers = self.servers(&usual_servers);
         if !servers.is_empty() {

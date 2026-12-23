@@ -65,6 +65,8 @@ pub struct Services {
     pub(crate) http: Arc<HttpClient>,
     pub(crate) keeps_secrets: bool,
     pub(crate) other_apps: Option<PathBuf>,
+    pub(crate) collections: PathBuf,
+    pub(crate) can_save_beside_sources: bool,
     pub(crate) postman_address: Option<String>,
 }
 
@@ -72,6 +74,8 @@ impl Services {
     pub fn new(storage: Storage, http: HttpClient, executor: &BackgroundExecutor) -> Self {
         let storage = Arc::new(storage);
         Self {
+            collections: storage.collections_folder(),
+            can_save_beside_sources: !is_flatpak(),
             keeps_secrets: storage.secrets().persists(),
             files: Worker::new(Arc::clone(&storage), executor),
             secrets: Worker::new(storage, executor),
@@ -89,8 +93,12 @@ impl Services {
     }
 }
 
+fn is_flatpak() -> bool {
+    Path::new(FLATPAK_MARK).exists()
+}
+
 pub fn folder_of_other_apps() -> Option<PathBuf> {
-    if Path::new(FLATPAK_MARK).exists() {
+    if is_flatpak() {
         return None;
     }
     BaseDirs::new().map(|folders| folders.config_dir().to_owned())

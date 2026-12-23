@@ -34,3 +34,9 @@ fn multibyte_characters_are_not_split() {
     assert_eq!(shortened.chars().count(), 18);
     assert!(shortened.ends_with("longue.yaml"));
 }
+
+#[test]
+fn the_end_of_a_path_shows_its_folder() {
+    assert_eq!(end_of_path("C:/work/cats/a.yaml", 12), "…cats/a.yaml");
+    assert_eq!(end_of_path("a.yaml", 12), "a.yaml");
+}

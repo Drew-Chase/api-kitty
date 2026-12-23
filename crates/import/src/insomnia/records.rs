@@ -8,7 +8,7 @@ use crate::{
     Loaded,
     collection::{Collection, Item, Skipped},
     json::text,
-    source::{Content, SpecSource},
+    source::SpecSource,
 };
 
 const DEEPEST_GROUP: usize = 32;
@@ -62,11 +62,7 @@ impl Records {
         let id = text(workspace, "_id");
         let name = text(workspace, "name");
         if let Some(contents) = self.spec_text(&id) {
-            return Loaded(Content::Spec {
-                name,
-                source: SpecSource::Text(contents),
-                requests: self.requests_in(&id),
-            });
+            return Loaded::spec(name, SpecSource::Text(contents), self.requests_in(&id));
         }
         let mut collection = Collection {
             name,

@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use gpui_kit::{AppContext, AsyncApp, Context, EntityId, WeakEntity};
+use gpui_kit::{App, AppContext, AsyncApp, Context, EntityId, WeakEntity};
 use kitten_spec::{Document, Format, SpecError};
 
 use super::{Workspace, WorkspaceEvent};
@@ -48,6 +48,19 @@ impl Workspace {
 
     pub fn choose_folder(&self) -> Choice {
         self.picker.choose_folder()
+    }
+
+    pub fn choose_destination(&self) -> Choice {
+        self.picker.choose_destination()
+    }
+
+    pub fn choose_save_path(&self, path: &Path, format: Format) -> Choice {
+        let file_name = path.file_name().unwrap_or_default().to_string_lossy();
+        self.picker.choose_save_path(path.parent(), &file_name, format)
+    }
+
+    pub fn is_open(&self, path: &Path, cx: &App) -> bool {
+        self.documents().any(|document| document.read(cx).path() == Some(path))
     }
 
     pub(crate) fn add_imported(&mut self, snapshot: Snapshot, cx: &mut Context<Self>) {

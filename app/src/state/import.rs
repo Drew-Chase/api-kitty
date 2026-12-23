@@ -1,14 +1,18 @@
+mod placing;
+
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
-use gpui_kit::{AppContext, AsyncApp, Context, Entity, Task, WeakEntity};
+use gpui_kit::{AppContext, Context, Entity, Task};
 use kitten_http::Secret;
-use kitten_import::{Imported, Listed, Listing, Loaded, Origin, PostmanClient, PostmanRegion, Report};
-use kitten_spec::Format;
+use kitten_import::{Listed, Listing, Loaded, Origin, PostmanClient, PostmanRegion, Report};
+use kitten_spec::{Document, Format};
 
-use super::{Snapshot, Workspace};
+use super::Workspace;
 use crate::file_picker::Choice;
 use crate::services::Services;
+
+pub use placing::Placement;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ImportSource {
@@ -41,19 +45,28 @@ pub enum Search {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ImportStep {
     Choosing,
-    Importing { done: usize, total: usize },
+    Reading { done: usize, total: usize },
+    Placing,
+    Saving { done: usize, total: usize },
     Finished,
 }
 
 #[derive(Debug)]
 pub struct ImportResult {
     pub name: String,
-    pub outcome: Result<Report, String>,
+    pub outcome: Result<OpenedSpec, String>,
 }
 
-struct Ready {
+#[derive(Debug)]
+pub struct OpenedSpec {
+    pub report: Report,
+    pub saved: Result<PathBuf, String>,
+}
+
+struct Found {
     name: String,
-    outcome: Result<(Box<Snapshot>, Report), String>,
+    folder: Option<PathBuf>,
+    outcome: Result<(Document, Report), String>,
 }
 
 pub struct Import {
@@ -64,6 +77,7 @@ pub struct Import {
     chosen: HashSet<Origin>,
     postman: Option<PostmanClient>,
     step: ImportStep,
+    placements: Vec<Placement>,
     results: Vec<ImportResult>,
     searching: Option<Task<()>>,
     importing: Option<Task<()>>,
@@ -79,6 +93,7 @@ impl Import {
             chosen: HashSet::new(),
             postman: None,
             step: ImportStep::Choosing,
+            placements: Vec::new(),
             results: Vec::new(),
             searching: None,
             importing: None,
@@ -226,21 +241,23 @@ impl Import {
         }
         let total = chosen.len();
         let postman = self.postman.clone();
+        self.placements.clear();
         self.results.clear();
-        self.step = ImportStep::Importing { done: 0, total };
+        self.step = ImportStep::Reading { done: 0, total };
         self.importing = Some(cx.spawn(async move |import, cx| {
             for (index, (name, origin)) in chosen.into_iter().enumerate() {
                 let reading = read(name, origin, postman.clone(), format);
-                let ready = cx.background_spawn(reading).await;
-                if open(&import, ready, cx).is_err() {
-                    return;
-                }
-                let _ = import.update(cx, |import, cx| {
-                    import.step = ImportStep::Importing { done: index + 1, total };
+                let found = cx.background_spawn(reading).await;
+                let kept = import.update(cx, |import, cx| {
+                    import.keep(found);
+                    import.step = ImportStep::Reading { done: index + 1, total };
                     cx.notify();
                 });
+                if kept.is_err() {
+                    return;
+                }
             }
-            let _ = import.update(cx, |import, cx| import.finish(cx));
+            placing::suggest_places(&import, None, cx).await;
         }));
         cx.notify();
     }
@@ -252,59 +269,48 @@ impl Import {
     }
 
     pub fn cancel(&mut self, cx: &mut Context<Self>) {
-        self.importing = None;
-        self.step = if self.results.is_empty() {
-            ImportStep::Choosing
-        } else {
-            ImportStep::Finished
-        };
-        cx.notify();
+        if matches!(self.step, ImportStep::Reading { .. }) {
+            self.start_again(cx);
+        }
     }
 
     pub fn start_again(&mut self, cx: &mut Context<Self>) {
         self.importing = None;
+        self.placements.clear();
         self.results.clear();
         self.step = ImportStep::Choosing;
         cx.notify();
     }
 }
 
-fn open(import: &WeakEntity<Import>, ready: Vec<Ready>, cx: &mut AsyncApp) -> gpui_kit::Result<()> {
-    let workspace = import.read_with(cx, |import, _| import.workspace.clone())?;
-    for Ready { name, outcome } in ready {
-        let outcome = outcome.map(|(snapshot, report)| {
-            workspace.update(cx, |workspace, cx| workspace.add_imported(*snapshot, cx));
-            report
-        });
-        import.update(cx, |import, _| import.results.push(ImportResult { name, outcome }))?;
-    }
-    Ok(())
-}
-
-async fn read(name: String, origin: Origin, postman: Option<PostmanClient>, format: Format) -> Vec<Ready> {
+async fn read(name: String, origin: Origin, postman: Option<PostmanClient>, format: Format) -> Vec<Found> {
     let loaded = match (&origin, postman) {
         (Origin::Postman(uid), Some(client)) => client.fetch(uid).await.map(|loaded| vec![loaded]),
         _ => kitten_import::load(&origin),
     };
     match loaded {
-        Ok(loaded) => loaded.iter().map(|loaded| convert(loaded, format)).collect(),
-        Err(error) => vec![Ready {
+        Ok(loaded) => loaded.iter().map(|loaded| convert(loaded, &origin, format)).collect(),
+        Err(error) => vec![Found {
             name,
+            folder: None,
             outcome: Err(error.to_string()),
         }],
     }
 }
 
-fn convert(loaded: &Loaded, format: Format) -> Ready {
-    match loaded.convert(format) {
-        Ok(Imported { name, document, report }) => Ready {
-            name,
-            outcome: Ok((Box::new(Snapshot::new(document, 0)), report)),
-        },
-        Err(error) => Ready {
-            name: loaded.name().to_owned(),
-            outcome: Err(error.to_string()),
-        },
+fn convert(loaded: &Loaded, origin: &Origin, format: Format) -> Found {
+    let folder = origin.folder().filter(|_| !loaded.is_from_postman());
+    let converted = loaded.convert(format);
+    let name = match &converted {
+        Ok(imported) => imported.document.name().unwrap_or_else(|| imported.name.clone()),
+        Err(_) => loaded.name().to_owned(),
+    };
+    Found {
+        name,
+        folder: folder.map(Path::to_owned),
+        outcome: converted
+            .map(|imported| (imported.document, imported.report))
+            .map_err(|error| error.to_string()),
     }
 }
 

@@ -244,12 +244,12 @@ impl ImportDialog {
             cx.notify();
         }));
         let label = match count {
-            0 => "Import".to_owned(),
-            count => format!("Import {count}"),
+            0 => "Continue".to_owned(),
+            count => format!("Continue with {count}"),
         };
         let start = Button::new("import-chosen", label)
             .primary()
-            .icon(Icon::Inbox)
+            .icon(Icon::Right)
             .disabled(count == 0)
             .on_click(cx.listener(|dialog, _, _, cx| {
                 let format = dialog.format();

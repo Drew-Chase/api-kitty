@@ -20,7 +20,7 @@ pub use document::{
     ChangeKind, ChangeOrigin, ChangedPlace, DiskState, DocumentEvent, EditError, OpenDocument, Resend, SaveOutcome,
     UnsavedChange,
 };
-pub use import::{Import, ImportResult, ImportSource, ImportStep, Search};
+pub use import::{Import, ImportResult, ImportSource, ImportStep, OpenedSpec, Placement, Search};
 pub use session::{Exchange, RequestSession, SessionEvent};
 pub use settings::{AppSettings, SettingsEvent};
 pub use snapshot::{OperationKey, Outline, Snapshot};

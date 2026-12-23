@@ -20,6 +20,7 @@ them runs.
 
 | Source | OpenAPI |
 |---|---|
+| Collection name | `info.title` and `x-apikitten-name`. An OpenAPI document inside Insomnia gets only the second |
 | Folder | Tag, with nested folders joined as `A / B` |
 | Request | Operation with a summary, description and unique `operationId` |
 | `:id` or `{{id}}` as a path segment | `{id}` with a path parameter |

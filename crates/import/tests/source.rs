@@ -3,6 +3,39 @@ use serde_json::json;
 use super::*;
 use crate::support::{at, fixture, import, notes, open};
 
+fn name_of(imported: &Imported) -> Option<String> {
+    imported.document.name()
+}
+
+#[test]
+fn every_source_passes_its_name_on() {
+    for (origin, name) in [
+        (Origin::BrunoFolder(fixture("bruno-yaml")), "Whisker Café"),
+        (Origin::BrunoFolder(fixture("bruno-bru")), "Litter Box"),
+        (Origin::File(fixture("insomnia-5.yaml")), "Naps"),
+    ] {
+        assert_eq!(name_of(&only(origin)).as_deref(), Some(name));
+    }
+    for loaded in open(Origin::File(fixture("insomnia-4.json"))) {
+        let imported = import(&loaded);
+        assert_eq!(name_of(&imported).as_deref(), Some(loaded.name()));
+        assert!(!imported.document.can_undo());
+    }
+}
+
+#[test]
+fn a_collection_knows_where_it_came_from() {
+    let postman = open(Origin::File(fixture("postman.json")));
+    assert!(postman[0].is_from_postman());
+    assert_eq!(name_of(&import(&postman[0])).as_deref(), Some(postman[0].name()));
+    assert!(!open(Origin::File(fixture("insomnia-5.yaml")))[0].is_from_postman());
+
+    let folder = fixture("bruno-bru");
+    assert_eq!(Origin::BrunoFolder(folder.clone()).folder(), Some(&*folder));
+    assert_eq!(Origin::File(folder.join("bruno.json")).folder(), Some(&*folder));
+    assert_eq!(Origin::Postman("1-a".to_owned()).folder(), None);
+}
+
 fn only(origin: Origin) -> Imported {
     let loaded = open(origin);
     assert_eq!(loaded.len(), 1);

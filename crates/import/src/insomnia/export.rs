@@ -8,7 +8,7 @@ use crate::{
     Loaded,
     collection::{Collection, Item, Skipped},
     json::{list, text},
-    source::{Content, SpecSource},
+    source::SpecSource,
 };
 
 pub(crate) fn read_export(value: &Value) -> Option<Vec<Loaded>> {
@@ -33,11 +33,7 @@ fn version_5(value: &Value) -> Loaded {
     note_scripts(value, "Collection", &mut skipped);
     let items = items(list(value, "collection"), "", &mut skipped);
     if let Some(source) = spec_of(&value["spec"]) {
-        return Loaded(Content::Spec {
-            name,
-            source,
-            requests: count(&items),
-        });
+        return Loaded::spec(name, source, count(&items));
     }
     let base = environment(&value["environments"]);
     let children = list(&value["environments"], "subEnvironments").iter();

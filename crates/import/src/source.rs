@@ -30,9 +30,12 @@ pub struct Listing {
     pub missing: usize,
 }
 
-pub struct Loaded(pub(crate) Content);
+pub struct Loaded {
+    content: Content,
+    is_from_postman: bool,
+}
 
-pub(crate) enum Content {
+enum Content {
     Collection(Box<Collection>),
     Spec {
         name: String,
@@ -46,20 +49,52 @@ pub(crate) enum SpecSource {
     Value(Value),
 }
 
+impl Origin {
+    pub fn folder(&self) -> Option<&Path> {
+        match self {
+            Self::BrunoFolder(folder) | Self::InsomniaData { folder, .. } => Some(folder),
+            Self::File(path) => path.parent(),
+            Self::Postman(_) => None,
+        }
+    }
+}
+
 impl Loaded {
+    fn new(content: Content) -> Self {
+        Self {
+            content,
+            is_from_postman: false,
+        }
+    }
+
     pub(crate) fn collection(collection: Collection) -> Self {
-        Self(Content::Collection(Box::new(collection)))
+        Self::new(Content::Collection(Box::new(collection)))
+    }
+
+    pub(crate) fn spec(name: String, source: SpecSource, requests: usize) -> Self {
+        Self::new(Content::Spec { name, source, requests })
+    }
+
+    pub(crate) fn from_postman(collection: Collection) -> Self {
+        Self {
+            is_from_postman: true,
+            ..Self::collection(collection)
+        }
+    }
+
+    pub fn is_from_postman(&self) -> bool {
+        self.is_from_postman
     }
 
     pub fn name(&self) -> &str {
-        match &self.0 {
+        match &self.content {
             Content::Collection(collection) => &collection.name,
             Content::Spec { name, .. } => name,
         }
     }
 
     pub fn convert(&self, format: Format) -> Result<Imported, ImportError> {
-        match &self.0 {
+        match &self.content {
             Content::Collection(collection) => convert(collection, format),
             Content::Spec { name, source, requests } => open_spec(name, source, *requests, format),
         }
@@ -77,6 +112,7 @@ fn open_spec(name: &str, source: &SpecSource, requests: usize, format: Format) -
         }
         SpecSource::Value(value) => Document::imported(value.clone(), format)?,
     };
+    let document = named(document, name)?;
     let mut report = Report {
         endpoints: document.operations().len(),
         ..Report::default()
@@ -90,6 +126,14 @@ fn open_spec(name: &str, source: &SpecSource, requests: usize, format: Format) -
         document,
         report,
     })
+}
+
+fn named(mut document: Document, name: &str) -> Result<Document, ImportError> {
+    if document.syntax_error().is_some() || !document.value().is_object() {
+        return Ok(document);
+    }
+    document.set_name(name)?;
+    Ok(Document::imported_text(document.text(), document.format())?)
 }
 
 pub fn find_bruno(config: &Path) -> Listing {
@@ -134,7 +178,7 @@ fn load_file(path: &Path) -> Result<Vec<Loaded>, ImportError> {
 
 fn read_export(value: &Value) -> Option<Vec<Loaded>> {
     if let Some(collection) = postman::read(value) {
-        return Some(vec![Loaded::collection(collection)]);
+        return Some(vec![Loaded::from_postman(collection)]);
     }
     if let Some(collection) = bruno::read_bundle(value) {
         return Some(vec![Loaded::collection(collection)]);

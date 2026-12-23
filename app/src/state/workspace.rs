@@ -169,11 +169,11 @@ impl Workspace {
             let format = document.spec().format();
             let file_name = match document.path() {
                 Some(_) => document.file_name(),
-                None => suggested_file_name(&document.outline().title, format),
+                None => suggested_file_name(document.outline().label(), format),
             };
             (file_name, format)
         };
-        let choosing = self.picker.choose_save_path(&file_name, format);
+        let choosing = self.picker.choose_save_path(None, &file_name, format);
         let document = document.clone();
         cx.spawn(async move |_, cx| match choosing.await {
             Some(path) => document.update(cx, |document, cx| document.save_as(path, cx)).await,
