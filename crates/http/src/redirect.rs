@@ -5,21 +5,18 @@ use reqwest::header::{
 use reqwest::{Method, Response, StatusCode};
 use url::Url;
 
+use crate::Auth;
 use crate::headers::is_credential_header;
 use crate::target::ensure_web_url;
-use crate::{Auth, HttpError};
 
-pub(crate) fn redirect_location(response: &Response, from: &Url) -> Result<Option<Url>, HttpError> {
+pub(crate) fn redirect_location(response: &Response, from: &Url) -> Option<Url> {
     if !is_redirect(response.status()) {
-        return Ok(None);
+        return None;
     }
-    let Some(location) = response.headers().get(LOCATION) else {
-        return Ok(None);
-    };
-    let unusable = || HttpError::InvalidUrl("the server redirected to an unusable address".into());
-    let location = std::str::from_utf8(location.as_bytes()).map_err(|_| unusable())?;
-    let next = from.join(location).map_err(|_| unusable())?;
-    ensure_web_url(next).map(Some)
+    let location = response.headers().get(LOCATION)?;
+    let location = std::str::from_utf8(location.as_bytes()).ok()?;
+    let next = from.join(location).ok()?;
+    ensure_web_url(next).ok()
 }
 
 fn is_redirect(status: StatusCode) -> bool {

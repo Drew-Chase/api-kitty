@@ -209,3 +209,16 @@ fn repeated_and_non_utf8_headers_are_kept() {
     assert_eq!(twice, ["one", "two"]);
     assert!(latin.contains(&("x-latin".into(), "caf\u{e9}".into())));
 }
+
+#[tokio::test]
+async fn a_redirect_that_cannot_be_followed_is_the_response() {
+    for location in ["myapp://callback?code=1", "http://", "mailto:cat@example.test"] {
+        let server = redirecting(302, location).await;
+
+        let response = run(get(format!("{}/start", server.uri()))).await.unwrap();
+
+        assert_eq!(response.status, 302, "{location}");
+        assert!(response.headers.contains(&("location".into(), location.into())));
+        assert_eq!(response.final_url, format!("{}/start", server.uri()));
+    }
+}
