@@ -87,3 +87,42 @@ fn refuses_responses_that_make_no_example() {
     cut.response.truncated = true;
     assert!(matches!(save(&mut spec, &cut, "a"), Err(ExampleError::Truncated)));
 }
+
+#[test]
+fn earlier_examples_survive_beside_a_single_one() {
+    let mut spec = spec(&SPEC.replace(
+        "              schema: { $ref: '#/components/schemas/Cat' }\n  /visits:",
+        "              schema: { $ref: '#/components/schemas/Cat' } # the cat\n              example: { name: Single }\n              examples:\n                default: { value: { name: First } } # keep\n                linked: { externalValue: 'https://whisker.example/cat.json' }\n  /visits:",
+    ));
+    for taken in ["default", "linked", "default 2"] {
+        let refused = save(&mut spec, &answer(200, "{}"), taken);
+        assert!(matches!(refused, Err(ExampleError::NameTaken(_))), "{taken}");
+    }
+    let saved = save(&mut spec, &answer(200, "{}"), "new").unwrap();
+    let media = spec
+        .get(&at(
+            "/paths/~1cats~1{catId}/get/responses/200/content/application~1json",
+        ))
+        .unwrap();
+    assert!(media.get("example").is_none());
+    let expected = json!({
+        "default": { "value": { "name": "First" } },
+        "linked": { "externalValue": "https://whisker.example/cat.json" },
+        "default 2": { "value": { "name": "Single" } },
+        "new": { "value": {} }
+    });
+    assert_eq!(media["examples"], expected);
+    assert_eq!(spec.get(&saved.pointer), Some(&json!({ "value": {} })));
+    assert!(spec.text().contains("# the cat") && spec.text().contains("# keep"));
+}
+
+#[test]
+fn examples_that_are_not_a_map_are_left_alone() {
+    let mut spec = spec(SPEC);
+    let media = at("/paths/~1cats~1{catId}/get/responses/200/content/application~1json");
+    spec.set(&media.child("examples"), json!([{ "name": "Old" }])).unwrap();
+    let before = spec.text().to_owned();
+    let refused = save(&mut spec, &answer(200, "{}"), "new");
+    assert!(matches!(refused, Err(ExampleError::UnreadableExamples)));
+    assert_eq!(spec.text(), before);
+}
