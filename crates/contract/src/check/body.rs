@@ -1,3 +1,4 @@
+use serde::de::IgnoredAny;
 use serde_json::Value;
 
 use super::content_type::is_json;
@@ -8,6 +9,7 @@ use crate::refs;
 use crate::validate::{self, Direction, Violation};
 
 const MAX_CHECKED_BYTES: usize = 20 * 1024 * 1024;
+const TOO_DEEP: &str = "recursion limit exceeded";
 const BYTE_ORDER_MARK: &[u8] = b"\xEF\xBB\xBF";
 
 pub(super) fn check(
@@ -56,16 +58,28 @@ pub(super) fn check(
 fn read(root: &Value, schema: &Value, body: &[u8], content_type: Option<&str>) -> Result<Value, Check> {
     let body = body.strip_prefix(BYTE_ORDER_MARK).unwrap_or(body);
     if content_type.is_none_or(is_json) {
-        return serde_json::from_slice(body).map_err(|error| {
-            let title = "Body is not valid JSON";
-            Check::new(title, CheckOutcome::Failed).with_detail(error.to_string())
-        });
+        return serde_json::from_slice(body).map_err(|error| unread(body, &error));
     }
     let expects_text = refs::follow(root, schema).is_some_and(|schema| declared_types(schema) == ["string"]);
     match std::str::from_utf8(body) {
         Ok(text) if expects_text => Ok(Value::String(text.to_owned())),
         _ => Err(skipped("Only JSON and plain text bodies can be checked")),
     }
+}
+
+fn unread(body: &[u8], error: &serde_json::Error) -> Check {
+    let reason = error.to_string();
+    if !reason.starts_with(TOO_DEEP) {
+        return invalid(reason);
+    }
+    match serde_json::from_slice::<IgnoredAny>(body) {
+        Ok(_) => skipped("The body is nested too deeply to check"),
+        Err(error) => invalid(error.to_string()),
+    }
+}
+
+fn invalid(reason: String) -> Check {
+    Check::new("Body is not valid JSON", CheckOutcome::Failed).with_detail(reason)
 }
 
 fn describe(violation: &Violation) -> String {

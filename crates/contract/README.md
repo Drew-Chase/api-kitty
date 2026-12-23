@@ -9,6 +9,7 @@ JSON Schema, as OpenAPI 3.0 and 3.1 use it: checking values and responses, makin
 - Patterns are ECMA regular expressions. Those the `regex` crate can't compile, such as lookarounds and backreferences, are ignored.
 - `validate` doesn't know whether a value is a request or a response, so a missing property is accepted when it is `readOnly` or `writeOnly`. `check_response` only accepts missing `writeOnly` properties.
 - With `nullable: true` in 3.0, `null` is accepted even when `enum` or `allOf` would reject it, which is what spec authors usually mean.
+- JSON nested deeper than `serde_json` reads into a value is valid, so its check is skipped instead of failed.
 - `date-time` needs an offset, as RFC 3339 says. `time` accepts one but doesn't need it.
 
 ## Not covered

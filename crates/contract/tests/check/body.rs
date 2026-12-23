@@ -37,3 +37,11 @@ fn accepts_a_byte_order_mark() {
     let marked = run_check(json!({"type": "object"}), b"\xEF\xBB\xBF{}", None);
     assert_eq!(marked.title, "Body matches the schema");
 }
+
+#[test]
+fn valid_json_that_is_nested_too_deeply_is_not_called_invalid() {
+    let body = format!("{}{}", "[".repeat(5_000), "]".repeat(5_000));
+    let check = run_check(json!({"type": "array"}), body.as_bytes(), Some("application/json"));
+    assert_eq!(check.outcome, CheckOutcome::Skipped);
+    assert_eq!(check.title, "The body is nested too deeply to check");
+}
