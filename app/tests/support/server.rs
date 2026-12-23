@@ -5,6 +5,7 @@ use std::thread;
 
 pub enum Reply {
     Json(u16, &'static str),
+    Redirect(&'static str),
     Hang,
 }
 
@@ -24,6 +25,7 @@ impl MockServer {
                 let _ = sender.send(read_request(&mut stream));
                 match reply {
                     Reply::Json(status, body) => write_json(&mut stream, status, body),
+                    Reply::Redirect(location) => write_redirect(&mut stream, location),
                     Reply::Hang => while stream.read(&mut [0; 64]).is_ok_and(|read| read > 0) {},
                 }
             }
@@ -46,6 +48,13 @@ fn read_request(stream: &mut TcpStream) -> String {
     let _ = stream.read_exact(&mut body);
     request.extend(body);
     String::from_utf8_lossy(&request).into_owned()
+}
+
+fn write_redirect(stream: &mut TcpStream, location: &str) {
+    let _ = write!(
+        stream,
+        "HTTP/1.1 302 Reply\r\nlocation: {location}\r\ncontent-length: 0\r\nconnection: close\r\n\r\n"
+    );
 }
 
 fn write_json(stream: &mut TcpStream, status: u16, body: &str) {
