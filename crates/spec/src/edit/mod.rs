@@ -20,7 +20,7 @@ use crate::{
     syntax::{self, Child, Collection, Kind, Layout, Node, Parsed, Shape},
 };
 use locate::{Missing, Place, locate};
-use order::Orders;
+use order::{Orders, Spot};
 use splice::Splice;
 use style::Style;
 
@@ -191,7 +191,15 @@ impl Editor<'_> {
         let spot = orders.of(parent, collection).insert(index);
         let spot = spot.ok_or_else(|| SpecError::UnsafeEdit(parent.clone()))?;
         match collection.layout {
-            Layout::Block => Ok(block::insert(self.text, self.style, collection, spot, key, value)),
+            Layout::Block => Ok(block::insert(
+                self.text,
+                self.style,
+                collection,
+                spot,
+                key,
+                value,
+                parent.segments().is_empty() && spot == Spot::Before(0),
+            )),
             Layout::Flow => Ok(flow::insert(self.text, self.style, collection, spot, key, value)),
             Layout::UnbracedPair => Err(SpecError::UnsafeEdit(parent.clone())),
         }

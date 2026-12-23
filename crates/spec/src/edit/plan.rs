@@ -3,6 +3,8 @@ use serde_json::{Map, Value};
 use super::Change;
 use crate::{Pointer, SpecError, pointer::array_index, pointer::step};
 
+const MAX_COMPARISONS: usize = 1_000_000;
+
 pub(crate) fn changes_to_set(root: &Value, at: &Pointer, value: Value) -> Result<Vec<Change>, SpecError> {
     let mut existing = Pointer::root();
     let mut current = root;
@@ -99,21 +101,77 @@ fn array_changes(at: &Pointer, old: &[Value], new: &[Value]) -> Vec<Change> {
         .take(shorter - same_start)
         .take_while(|(old, new)| is_identical(old, new))
         .count();
-    let old_end = old.len() - same_end;
-    let new_end = new.len() - same_end;
-    let paired_end = old_end.min(new_end);
+    let old_middle = same_start..old.len() - same_end;
+    let new_middle = same_start..new.len() - same_end;
+    let kept = kept_items(&old[old_middle.clone()], &new[new_middle.clone()]);
+    let kept = kept.into_iter().map(|(old, new)| (same_start + old, same_start + new));
 
-    let updates = (same_start..paired_end).flat_map(|index| item_changes(&at.child(index), &old[index], &new[index]));
-    let removals = (paired_end..old_end)
-        .rev()
-        .map(|index| Change::Remove { at: at.child(index) });
-    let insertions = (paired_end..new_end).map(|index| Change::Insert {
-        parent: at.clone(),
-        index,
-        key: None,
-        value: new[index].clone(),
-    });
-    updates.chain(removals).chain(insertions).collect()
+    let mut updates = Vec::new();
+    let mut removals = Vec::new();
+    let mut insertions = Vec::new();
+    let (mut old_start, mut new_start) = (same_start, same_start);
+    for (old_end, new_end) in kept.chain([(old_middle.end, new_middle.end)]) {
+        let paired = (old_end - old_start).min(new_end - new_start);
+        for offset in 0..paired {
+            let index = old_start + offset;
+            updates.extend(item_changes(&at.child(index), &old[index], &new[new_start + offset]));
+        }
+        removals.extend((old_start + paired..old_end).map(|index| Change::Remove { at: at.child(index) }));
+        insertions.extend((new_start + paired..new_end).map(|index| Change::Insert {
+            parent: at.clone(),
+            index,
+            key: None,
+            value: new[index].clone(),
+        }));
+        (old_start, new_start) = (old_end + 1, new_end + 1);
+    }
+    updates
+        .into_iter()
+        .chain(removals.into_iter().rev())
+        .chain(insertions)
+        .collect()
+}
+
+fn kept_items(old: &[Value], new: &[Value]) -> Vec<(usize, usize)> {
+    if old.is_empty() || new.is_empty() || old.len().saturating_mul(new.len()) > MAX_COMPARISONS {
+        return Vec::new();
+    }
+    let kept = longest_shared_run(old, new);
+    let is_moved = |(index, item): (usize, &Value)| {
+        let is_kept = kept.iter().any(|(old, _)| *old == index);
+        !is_kept && new.iter().any(|other| is_identical(item, other))
+    };
+    if old.iter().enumerate().any(is_moved) {
+        return Vec::new();
+    }
+    kept
+}
+
+fn longest_shared_run(old: &[Value], new: &[Value]) -> Vec<(usize, usize)> {
+    let width = new.len() + 1;
+    let mut lengths = vec![0_u32; (old.len() + 1) * width];
+    for (row, old) in old.iter().enumerate().rev() {
+        for (column, new) in new.iter().enumerate().rev() {
+            lengths[row * width + column] = if is_identical(old, new) {
+                lengths[(row + 1) * width + column + 1] + 1
+            } else {
+                lengths[(row + 1) * width + column].max(lengths[row * width + column + 1])
+            };
+        }
+    }
+    let mut shared = Vec::new();
+    let (mut row, mut column) = (0, 0);
+    while row < old.len() && column < new.len() {
+        if is_identical(&old[row], &new[column]) {
+            shared.push((row, column));
+            (row, column) = (row + 1, column + 1);
+        } else if lengths[(row + 1) * width + column] >= lengths[row * width + column + 1] {
+            row += 1;
+        } else {
+            column += 1;
+        }
+    }
+    shared
 }
 
 fn item_changes(at: &Pointer, old: &Value, new: &Value) -> Vec<Change> {

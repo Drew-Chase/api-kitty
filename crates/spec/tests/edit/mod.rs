@@ -254,3 +254,135 @@ fn changes_made_at_once_read_the_same_as_changes_made_in_turn() {
     }
     assert!(applied > 500, "{applied}");
 }
+
+#[test]
+fn comments_between_a_key_and_its_value_are_kept() {
+    let noted = "a:\n  # note\n  x\nb: 1\n";
+    assert_eq!(set(noted, "/a", json!("z")), noted.replace("  x", "  z"));
+    assert_eq!(set(noted, "/a", json!("p\nq")), noted.replace("  x", "  |-\n  p\n  q"));
+    assert_eq!(
+        set(noted, "/a", json!({ "c": [1] })),
+        noted.replace("  x", "  c:\n    - 1")
+    );
+    assert_eq!(set(noted, "/a", json!([])), noted.replace("  x", "  []"));
+
+    let beside = "a: # c1\n  x # c2\nb: 1\n";
+    assert_eq!(set(beside, "/a", json!("z")), beside.replace("  x", "  z"));
+    assert_eq!(
+        set(beside, "/a", json!("p\nq")),
+        beside.replace("  x # c2", "  |- # c2\n  p\n  q")
+    );
+    assert_eq!(
+        set(beside, "/a", json!({ "c": 1 })),
+        beside.replace("  x # c2", "  # c2\n  c: 1")
+    );
+
+    let item = "a:\n  -\n    # note\n    x\n  - y\n".replace('\n', "\r\n");
+    assert_eq!(set(&item, "/a/0", json!(5)), item.replace("    x", "    5"));
+    assert_eq!(
+        set(&item, "/a/0", json!({ "c": 1, "d": 2 })),
+        item.replace("    x", "    c: 1\r\n    d: 2")
+    );
+    assert_eq!(set("a:\n  x # c\n", "/a", json!("z")), "a: z # c\n");
+    assert_eq!(set("a:\n  # note\n  x", "/a", json!("z")), "a:\n  # note\n  z");
+}
+
+#[test]
+fn a_new_first_entry_goes_above_the_next_ones_comment() {
+    let map = "a:\n  # about b\n  b: 1\n";
+    assert_eq!(
+        set(map, "/a", json!({ "c": 0, "b": 1 })),
+        "a:\n  c: 0\n  # about b\n  b: 1\n"
+    );
+    let list = "a:\n  # section\n\n  # about b\n  - b\n";
+    assert_eq!(
+        set(list, "/a", json!(["c", "d", "b"])),
+        "a:\n  # section\n\n  - c\n  - d\n  # about b\n  - b\n"
+    );
+    assert_eq!(
+        set("# file\nb: 1\n", "", json!({ "a": 0, "b": 1 })),
+        "# file\na: 0\nb: 1\n"
+    );
+}
+
+#[test]
+fn list_items_keep_their_comments_when_others_are_removed() {
+    let list = "a:\n  # about b\n  - b\n  # about c\n  - c\n  # about d\n  - d\n  # about e\n  - e\n";
+    let without = |names: &[&str]| {
+        names.iter().fold(list.to_owned(), |text, name| {
+            text.replace(&format!("  # about {name}\n  - {name}\n"), "")
+        })
+    };
+    assert_eq!(set(list, "/a", json!(["c", "e"])), without(&["b", "d"]));
+    assert_eq!(set(list, "/a", json!(["b", "d"])), without(&["c", "e"]));
+    assert_eq!(set(list, "/a", json!(["d"])), without(&["b", "c", "e"]));
+    assert_eq!(
+        set(list, "/a", json!(["c", "x", "e"])),
+        without(&["b"]).replace("- d", "- x")
+    );
+    assert_eq!(
+        set(&without(&["b", "d"]), "/a", json!(["b", "c", "d", "e"])),
+        list.replace("  # about b\n", "").replace("  # about d\n", "")
+    );
+    assert_eq!(set(list, "/a", json!(["e", "b", "c", "d"])).matches('#').count(), 4);
+}
+
+#[test]
+fn a_new_first_key_stays_inside_its_own_list_item() {
+    let text = "- b: 1\n  # tail\n- a: 1\n";
+    assert_eq!(
+        set(text, "/1", json!({ "c": 0, "a": 1 })),
+        text.replace("- a: 1", "- c: 0\n  a: 1")
+    );
+}
+
+#[test]
+fn comments_follow_their_entries_through_random_changes() {
+    let mut random = Random(5);
+    for round in 0..600 {
+        let is_list = round % 2 == 0;
+        let write = |name: usize| {
+            if is_list {
+                format!("- v{name}")
+            } else {
+                format!("v{name}: {name}")
+            }
+        };
+        let count = 2 + random.below(6);
+        let mut text = "top:\n".to_owned();
+        for name in 0..count {
+            let gap = if random.below(3) == 0 { "\n" } else { "" };
+            text += &format!("{gap}  # about v{name}\n  {}\n", write(name));
+        }
+        text += ["", "\nend: 1\n", "end: 1"][random.below(3)];
+        let added = random.below(4);
+        let only_adds = is_list && added > 0;
+        let mut names: Vec<_> = (0..count).filter(|_| only_adds || random.below(3) > 0).collect();
+        for added in 100..100 + added {
+            names.insert(random.below(names.len() + 1), added);
+        }
+        if !names.iter().any(|name| *name < 100) {
+            continue;
+        }
+        let value = if is_list {
+            names.iter().map(|name| format!("v{name}")).collect()
+        } else {
+            Value::Object(names.iter().map(|name| (format!("v{name}"), json!(name))).collect())
+        };
+        let changed = set(&text, "/top", value);
+        let written: Vec<_> = changed
+            .lines()
+            .filter(|line| line.starts_with("  "))
+            .map(str::to_owned)
+            .collect();
+        let expected: Vec<_> = names
+            .iter()
+            .flat_map(|name| {
+                let comment = (*name < 100).then(|| format!("  # about v{name}"));
+                comment.into_iter().chain([format!("  {}", write(*name))])
+            })
+            .collect();
+        assert_eq!(written, expected, "{text}\n{names:?}");
+        assert!(!changed.contains("\n\n\n"), "{text}\n{names:?}\n{changed}");
+    }
+}

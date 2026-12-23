@@ -15,7 +15,7 @@ Setting an object or a list compares it with the current one and only touches wh
 - Missing parents are created as objects, because keys such as `200` look like indexes. Use `-` to append to a list or to create one.
 - Values shared through a YAML anchor are never edited through the form, because that would change other places too. `rename_schema` is the exception: every place that shares the value refers to the same schema.
 - `<<` merge keys are expanded in the value. Setting an inherited key writes an override.
-- A comment directly above an entry, at the same indentation, belongs to it and is removed or moved with it. The comment at the top of the file is kept.
+- A comment directly above an entry, at the same indentation, belongs to it and is removed or moved with it. New entries go above it. A comment between a key and the value below it stays when the value changes. The comment at the top of the file is kept.
 - `.inf` and `.nan` are read as text, because JSON has no such numbers.
 - Repeated keys are a syntax error, since an edit couldn't tell which one was meant.
 - Nesting is limited to 128 levels, alias expansion to about a million characters and values, files to 64 MB, and undo to 1,000 steps or 32 MB.
