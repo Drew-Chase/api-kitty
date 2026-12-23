@@ -1,6 +1,6 @@
 use std::io;
 
-use async_compression::tokio::bufread::{BrotliDecoder, GzipDecoder, ZlibDecoder};
+use async_compression::tokio::bufread::{BrotliDecoder, DeflateDecoder, GzipDecoder, ZlibDecoder};
 use bytes::{Bytes, BytesMut};
 use futures::TryStreamExt;
 use reqwest::Response;
@@ -14,6 +14,7 @@ use crate::classify::classify;
 
 const CHUNK_BYTES: usize = 64 * 1024;
 const MAX_STACKED_ENCODINGS: usize = 4;
+const ZLIB_METHOD: u8 = 8;
 
 type BodyReader = Box<dyn AsyncBufRead + Send + Unpin>;
 
@@ -39,7 +40,9 @@ pub(crate) async fn download_body(response: Response, max_bytes: u64, url: &Url)
         .map_err(|error| read_error(error, url))?
         .is_empty();
     if !is_empty {
-        reader = encodings.into_iter().rev().fold(reader, decode);
+        for encoding in encodings.into_iter().rev() {
+            reader = decode(reader, encoding).await.map_err(|error| read_error(error, url))?;
+        }
     }
     read_limited(reader, max_bytes)
         .await
@@ -70,16 +73,24 @@ fn encoding_named(name: &str) -> Option<Encoding> {
     }
 }
 
-fn decode(reader: BodyReader, encoding: Encoding) -> BodyReader {
-    match encoding {
+async fn decode(mut reader: BodyReader, encoding: Encoding) -> io::Result<BodyReader> {
+    let decoded: BodyReader = match encoding {
         Encoding::Gzip => {
             let mut decoder = GzipDecoder::new(reader);
             decoder.multiple_members(true);
             Box::new(BufReader::new(decoder))
         }
         Encoding::Brotli => Box::new(BufReader::new(BrotliDecoder::new(reader))),
-        Encoding::Deflate => Box::new(BufReader::new(ZlibDecoder::new(reader))),
-    }
+        Encoding::Deflate if has_zlib_wrapper(reader.fill_buf().await?) => {
+            Box::new(BufReader::new(ZlibDecoder::new(reader)))
+        }
+        Encoding::Deflate => Box::new(BufReader::new(DeflateDecoder::new(reader))),
+    };
+    Ok(decoded)
+}
+
+fn has_zlib_wrapper(start: &[u8]) -> bool {
+    start.first().is_none_or(|first| first & 0x0f == ZLIB_METHOD)
 }
 
 async fn read_limited(mut reader: impl AsyncRead + Unpin, max_bytes: u64) -> io::Result<Downloaded> {
