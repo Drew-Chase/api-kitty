@@ -1,0 +1,39 @@
+# Changelog
+
+All notable changes to API Kitten are listed here.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-22
+
+The first release of API Kitten, a desktop app for creating and testing API endpoints where your OpenAPI file is the
+document. The packages are not signed yet, so Windows and macOS may warn you the first time you open the app.
+
+### Added
+
+- Open, create and save OpenAPI 3.0 and 3.1 files in YAML and JSON. Saving changes only the lines you edited, so
+  comments, key order, indentation and line endings stay as they were.
+- Send requests to the endpoints in your spec, with parameters, headers, bodies and sign-in details filled in from it.
+- Check each response against the spec, and save a response as an example.
+- Edit endpoints and schemas in forms, or edit the source with a form beside it.
+- Find problems in a spec, with a link to where each one is.
+- Read the docs of an endpoint next to its request.
+- Switch between the servers in your spec, or use an address of your own that stays on your computer.
+- Keep a request history on your computer, with known secrets removed.
+- Keep secrets in the system keychain, or only until you close the app when there is no keychain. They are never written
+  to your spec.
+- See which values are saved to the spec and which stay on your computer.
+- Search endpoints, schemas and commands with Ctrl+K, or Cmd+K on macOS.
+- Arrange the panels by dragging them, hide them from their tabs, and reset the layout from the View menu.
+- Choose a dark or light theme, a clearer interface font, the code size and reduced motion.
+- Use window buttons drawn by the app, or switch to the system's own window frame.
+- See every release and its notes by clicking the version number, and install new versions from the Update Available
+  button.
+- Packages for Windows, macOS and Linux on x86-64 and ARM64: `setup.exe`, `setup.msi` and portable zip for Windows,
+  `.dmg` and portable zip for macOS, and `.deb`, `.rpm`, AppImage, Flatpak and `tar.gz` for Linux.
+
+[Unreleased]: https://github.com/drew-chase/api-kitty/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/drew-chase/api-kitty/releases/tag/v0.1.0
