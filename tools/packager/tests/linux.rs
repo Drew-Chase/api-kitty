@@ -12,7 +12,7 @@ fn the_desktop_and_metainfo_files_agree_with_the_app_id() {
     assert!(desktop.contains(&format!("Icon={APP_ID}\n")));
     assert!(desktop.contains(&format!("Exec={BINARY}\n")));
     assert!(metainfo.contains(&format!("<id>{APP_ID}</id>")));
-    assert!(metainfo.contains("<project_license>MIT</project_license>"));
+    assert!(metainfo.contains("<project_license>LicenseRef-proprietary="));
 }
 
 #[test]

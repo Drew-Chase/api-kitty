@@ -27,7 +27,10 @@ Key facts:
   chrome, clean monospace for code and data, dark and light themes, dockable panels.
 - **Status:** every screen is built, and nothing is released yet. See "Current Work" below.
 - **Decided on 2026-12-22:** OpenAPI 3.0 and 3.1; saving keeps YAML comments and key
-  order; secrets go in the system keychain; `reqwest` sends requests; no code comments.
+  order; secrets go in the system keychain; `reqwest` sends requests; no code comments;
+  a free edition and a paid Pro edition under the custom license in [LICENSE](LICENSE).
+  [README.md](README.md) lists what each edition includes. No Pro feature is built yet.
+  Whether the system keychain is free or Pro is still open.
 
 ## Current Work
 

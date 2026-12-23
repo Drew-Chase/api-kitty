@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Package Name="API Kitten" Manufacturer="Drew Chase" Version="$(var.Version)" UpgradeCode="6A0F1C54-3B7E-4F57-9C41-2D1E8B7A9F30" Scope="perMachine">
-    <SummaryInformation Description="API Kitten, released under the MIT License" />
+    <SummaryInformation Description="API Kitten, released under the API Kitten License" />
     <MajorUpgrade DowngradeErrorMessage="A newer version of API Kitten is already installed." />
     <MediaTemplate EmbedCab="yes" />
 
     <Icon Id="AppIcon.exe" SourceFile="$(var.SourceDir)\api-kitten.ico" />
     <Property Id="ARPPRODUCTICON" Value="AppIcon.exe" />
-    <Property Id="ARPCOMMENTS" Value="Released under the MIT License" />
+    <Property Id="ARPCOMMENTS" Value="Released under the API Kitten License" />
     <Property Id="ARPURLINFOABOUT" Value="https://github.com/drew-chase/api-kitty" />
 
     <StandardDirectory Id="ProgramFiles64Folder">

@@ -17,7 +17,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                 .set("ProductName", "API Kitten")
                 .set("FileDescription", "API Kitten")
                 .set("CompanyName", "Drew Chase")
-                .set("LegalCopyright", "Copyright (c) 2026 Drew Chase. MIT License.")
+                .set("LegalCopyright", "Copyright (c) 2026 Drew Chase. All rights reserved.")
                 .compile()?;
         }
         _ => {}

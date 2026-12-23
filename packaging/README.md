@@ -32,7 +32,8 @@ uploads the packages to the run and creates no release. `just publish <version>`
 - MSI and macOS versions drop a prerelease suffix, because neither accepts one.
 - The icon renderer draws only the rectangles that the pixel-art icon is made of. Sizes too small for the full tile
   show the cat face alone, so every icon pixel stays a whole number of screen pixels.
-- The AppStream `metadata_license` and `project_license` are both MIT.
+- The AppStream `project_license` is `LicenseRef-proprietary` with a link to `LICENSE`, which is how AppStream marks a
+  license of our own. `metadata_license` stays MIT, because it covers only the metainfo file and has to be a permissive license.
 
 The application id is `io.github.drew_chase.ApiKitten`. The app sets it on its windows so desktops match them to the
 launcher. The macOS bundle id is `io.github.drew-chase.ApiKitten`, because bundle ids can't hold underscores.

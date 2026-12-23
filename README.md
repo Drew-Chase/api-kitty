@@ -14,6 +14,18 @@ API Kitten is in development. It has no release yet.
 - **Comments and key order survive saving.** Saving changes only the lines that were edited. Indentation and line endings stay as they were.
 - **Secrets stay in the system keychain.** Tokens and passwords are never written to a spec, to request history or to logs.
 
+## Free and Pro
+
+Pro is planned, and none of its features are built yet.
+
+| Free | Pro |
+| --- | --- |
+| Sending requests | Import from Postman, Insomnia and Bruno |
+| Editing specs | Secret storage in password managers such as 1Password and Bitwarden |
+| Secrets kept for the session | Accounts with cloud sync |
+| Themes | |
+| Accessibility settings | |
+
 ## Platforms and packages
 
 API Kitten targets Windows, macOS and Linux, on x86-64 and ARM64.
@@ -51,6 +63,6 @@ cargo run -p api-kitten
 
 ## License
 
-API Kitten is licensed under the MIT License. See [LICENSE](LICENSE).
+API Kitten has its own license. See [LICENSE](LICENSE) for the terms. In short, the free edition costs nothing at home and at work, Pro features need a paid license, and you may read the source and change it for your own use, but not sell it or build a competing product from it. It is not an open source license.
 
 The bundled fonts in [.design/assets/fonts](.design/assets/fonts) are licensed under the SIL Open Font License.

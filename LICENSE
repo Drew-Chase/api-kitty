@@ -1,21 +1,173 @@
-MIT License
+API KITTEN LICENSE
+Version 1.0, 22 December 2026
 
-Copyright (c) 2026 Drew Chase
+Copyright (c) 2026 Drew Chase. All rights reserved except as granted below.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+IN SHORT
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+This summary is here to help and is not part of the terms.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+  - The Free Edition costs nothing, at home and at work.
+  - Pro Features need a paid license.
+  - You may read the source code, and change it for your own use.
+  - You may not sell API Kitten, build a competing product from it, or get
+    around the Pro license checks.
+  - Your API specs and other files are yours.
+
+TERMS
+
+1. Definitions
+
+"Licensor" means Drew Chase.
+
+"You" means the person using the Software or, if that person uses it on behalf
+of a company or other organization, that organization.
+
+"Software" means API Kitten: its source code, its programs, its documentation
+and its artwork, in any version that comes with this license.
+
+"Pro Features" means the parts of the Software that the Licensor marks as Pro,
+in the Software, its documentation or its source code.
+
+"Free Edition" means the Software without the Pro Features.
+
+"Pro License" means a license to the Pro Features that the Licensor, or a
+seller the Licensor has authorized, has sold or given to You and that is still
+in effect.
+
+"Your Content" means the API specs, requests, responses, secrets and other
+files and data that You open, create or send with the Software.
+
+By using, copying or changing the Software, You accept these terms. If You do
+not accept them, do not use it.
+
+2. Free Edition
+
+The Licensor grants You a worldwide, non-exclusive, non-transferable, free
+license to install and use the Free Edition on any number of devices, for any
+purpose that these terms do not forbid. Commercial use is allowed.
+
+3. Pro Features
+
+You may use the Pro Features only with a Pro License, or during a trial that
+the Licensor offers. The offer You accept when You get the Pro License sets its
+price, how long it lasts, and how many people or devices it covers. Where that
+offer and this license disagree, the offer applies.
+
+If Your Pro License ends, Your right to use the Pro Features ends with it. You
+may keep using the Free Edition under section 2.
+
+4. Source code
+
+Where the Licensor makes source code of the Software available to You, You may:
+
+  a. read and study it;
+  b. build it, and change it, for Your own use or for use inside Your
+     organization; and
+  c. share changes in order to offer them to the Licensor, including in a copy
+     of the repository made for that purpose.
+
+Building or changing the source code does not give You a right to use the Pro
+Features without a Pro License. You may, however, run them as far as needed to
+develop and test a change that You mean to offer to the Licensor.
+
+5. Sharing copies
+
+You may give others exact copies of the Free Edition packages that the Licensor
+publishes, as long as You charge nothing for them and include this license. You
+may repackage those files for a software repository or for installation inside
+Your organization, if the programs in them stay unchanged.
+
+6. Limits
+
+Except where these terms or the Licensor's written permission allow it, You may
+not:
+
+  a. sell, rent, lease or sublicense the Software, or charge others for access
+     to it;
+  b. distribute changed versions of the Software;
+  c. use the Software's source code or artwork to make a product or service
+     that competes with the Software;
+  d. remove, disable or get around license keys or other checks that limit use
+     of the Pro Features, or help others do so;
+  e. share a Pro License key with anyone the Pro License does not cover; or
+  f. remove or change copyright, license or trademark notices.
+
+Using the Software to design, test or document Your own products and services is
+always allowed, even if they compete with the Software.
+
+These limits do not take away any right that the law gives You and that cannot
+be waived by agreement.
+
+7. Your Content
+
+Your Content belongs to You or to whoever You got it from. The Licensor claims
+no rights in it. These terms do not limit what You do with it.
+
+8. Online services
+
+Accounts, cloud sync and other online services that the Licensor offers may
+have their own terms and privacy policy, which You will be shown before You use
+them. The Free Edition can be used without an account.
+
+9. Third-party components
+
+The Software includes components and fonts that belong to others. Their own
+licenses cover them, and nothing in this license limits Your rights under those
+licenses.
+
+10. Contributions
+
+If You offer a change to the Licensor for inclusion in the Software, You keep
+Your copyright in it. You grant the Licensor a worldwide, perpetual,
+irrevocable, non-exclusive, free license, which the Licensor may transfer and
+sublicense, to use, change, distribute and sell that change, under any
+copyright and patent rights You hold in it, as part of the Software or
+otherwise and under any license terms. You confirm that You have the right to
+grant this.
+
+11. Names and logos
+
+This license gives You no right to use the API Kitten name, logo or mascot,
+except to refer truthfully to the Software or as they appear in copies that
+section 5 allows.
+
+12. Ownership
+
+The Software is licensed, not sold. The Licensor keeps every right that these
+terms do not grant.
+
+13. Ending this license
+
+If You break these terms, the Licensor may end Your license by telling You so.
+If it is the first time, and You put it right within 30 days of being told,
+Your license continues. When Your license ends, You must stop using the
+Software and delete Your copies of it.
+
+Sections 7, 9, 10, 11, 12, 14, 15 and 16 continue after this license ends.
+
+14. No warranty
+
+AS FAR AS THE LAW ALLOWS, THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE, TITLE AND NONINFRINGEMENT.
+
+15. Limit of liability
+
+AS FAR AS THE LAW ALLOWS, THE LICENSOR IS NOT LIABLE FOR ANY INDIRECT, SPECIAL,
+INCIDENTAL OR CONSEQUENTIAL DAMAGES, OR FOR ANY LOST PROFITS OR LOST DATA,
+ARISING FROM THE SOFTWARE OR THESE TERMS. THE LICENSOR'S TOTAL LIABILITY IS
+LIMITED TO WHAT YOU PAID FOR THE SOFTWARE IN THE 12 MONTHS BEFORE THE CLAIM
+AROSE, OR 50 US DOLLARS IF THAT IS MORE.
+
+Nothing in these terms limits liability that the law does not allow to be
+limited, or takes away rights You have as a consumer.
+
+16. General
+
+If part of these terms cannot be enforced, the rest still applies. If the
+Licensor does not enforce a term at once, it may still do so later.
+
+The Licensor may publish new versions of this license for later versions of the
+Software. The version that came with Your copy continues to apply to that copy.
+A copy that You received under a different license stays under that license.

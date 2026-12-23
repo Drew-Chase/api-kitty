@@ -41,7 +41,7 @@ pub fn info_plist(version: &str) -> String {
     <key>NSPrincipalClass</key>
     <string>NSApplication</string>
     <key>NSHumanReadableCopyright</key>
-    <string>Copyright (c) 2026 Drew Chase. MIT License.</string>
+    <string>Copyright (c) 2026 Drew Chase. All rights reserved.</string>
 </dict>
 </plist>
 "#

@@ -31,6 +31,7 @@ The binary is `api-kitten`, because kitty already installs a command called `kit
 - Secrets are stored in the operating system's keychain. Without one they last for the session. They are never written to a spec, to history or to logs.
 - `reqwest` with rustls sends requests, on a Tokio runtime that `kitten_http` owns.
 - Windows, macOS and Linux, on x86-64 and ARM64.
+- There is a free edition and a paid Pro edition, under the custom license in `LICENSE`. The README lists what each one includes. The free edition never needs an account.
 
 ## Public interfaces
 

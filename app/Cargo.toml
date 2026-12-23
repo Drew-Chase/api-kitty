@@ -59,7 +59,7 @@ assets = [
 
 [package.metadata.generate-rpm]
 name = "api-kitten"
-license = "MIT"
+license = "LicenseRef-API-Kitten"
 summary = "Create and test API endpoints"
 auto-req = "disabled"
 url = "https://github.com/drew-chase/api-kitty"
