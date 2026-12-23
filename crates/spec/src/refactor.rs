@@ -24,7 +24,7 @@ impl Document {
             return Err(SpecError::AlreadyExists(new));
         }
         self.edit(|draft| {
-            let mut changes = redirect_references(&draft.parsed.value, &old, &new);
+            let mut changes = redirect_references(&draft.parsed.value, &[(&old, &new)]);
             changes.push(Change::Rename {
                 at: old,
                 key: to.to_owned(),
@@ -66,14 +66,18 @@ impl Document {
         }
         self.edit(|draft| {
             if old_path == path {
+                redirect(draft, &[(at, &target)])?;
                 return draft.apply_all(vec![rename_method(at.clone(), method)]);
             }
             let old_item = path_pointer(&old_path);
             let is_only_operation = operation_count(&draft.parsed.value, &old_item) == 1;
             let is_new_path = path_pointer(path).lookup(&draft.parsed.value).is_none();
             if is_only_operation && is_new_path {
+                let new_item = path_pointer(path);
+                redirect(draft, &[(at, &target), (&old_item, &new_item)])?;
                 rename_path(draft, old_item, path, old_method, method)
             } else {
+                redirect(draft, &[(at, &target)])?;
                 move_between_paths(draft, at, path, method, is_only_operation)
             }
         })?;
@@ -149,13 +153,19 @@ pub(crate) fn path_parameter(name: &str) -> Value {
     json!({ "name": name, "in": "path", "required": true, "schema": { "type": "string" } })
 }
 
-fn redirect_references(root: &Value, old: &Pointer, new: &Pointer) -> Vec<Change> {
+fn redirect(draft: &mut Draft, moves: &[(&Pointer, &Pointer)]) -> Result<(), SpecError> {
+    let changes = redirect_references(&draft.parsed.value, moves);
+    draft.apply_to_shared(&changes)
+}
+
+fn redirect_references(root: &Value, moves: &[(&Pointer, &Pointer)]) -> Vec<Change> {
     references::collect(root)
         .into_iter()
         .filter_map(|reference| {
-            let target = reference.target().filter(|target| target.starts_with(old))?;
+            let target = reference.target()?;
+            let (old, new) = moves.iter().find(|(old, _)| target.starts_with(old))?;
             let inside = &target.segments()[old.segments().len()..];
-            let redirected = inside.iter().fold(new.clone(), |at, segment| at.child(segment));
+            let redirected = inside.iter().fold((*new).clone(), |at, segment| at.child(segment));
             Some(Change::Replace {
                 value: Value::String(reference.with_target(&redirected)),
                 at: reference.written_at,
@@ -184,13 +194,14 @@ fn rename_path(
     old_method: Method,
     method: Method,
 ) -> Result<(), SpecError> {
-    let mut changes = vec![Change::Rename {
+    let mut changes = Vec::new();
+    if old_method != method {
+        changes.push(rename_method(old_item.child(old_method.key()), method));
+    }
+    changes.push(Change::Rename {
         at: old_item,
         key: path.to_owned(),
-    }];
-    if old_method != method {
-        changes.push(rename_method(path_pointer(path).child(old_method.key()), method));
-    }
+    });
     draft.apply_all(changes)
 }
 
@@ -201,27 +212,33 @@ fn move_between_paths(
     method: Method,
     is_only_operation: bool,
 ) -> Result<(), SpecError> {
+    let root = &draft.parsed.value;
     let target_item = path_pointer(path);
-    let method = method.key().to_owned();
-    let copy = if target_item.lookup(&draft.parsed.value).is_some() {
-        Change::Copy {
-            from: at.clone(),
-            parent: target_item,
-            keys: vec![method],
-        }
+    let copy_into_new_path = |from: &Pointer, key: &str| Change::Copy {
+        from: from.clone(),
+        parent: Pointer::root().child("paths"),
+        keys: vec![path.to_owned(), key.to_owned()],
+    };
+    let copy_into_path = Change::Copy {
+        from: at.clone(),
+        parent: target_item.clone(),
+        keys: vec![method.key().to_owned()],
+    };
+    let parameters = at.parent().unwrap_or_default().child("parameters");
+    let mut changes = if target_item.lookup(root).is_some() {
+        vec![copy_into_path]
+    } else if parameters.lookup(root).is_some() {
+        vec![copy_into_new_path(&parameters, "parameters"), copy_into_path]
     } else {
-        Change::Copy {
-            from: at.clone(),
-            parent: Pointer::root().child("paths"),
-            keys: vec![path.to_owned(), method],
-        }
+        vec![copy_into_new_path(at, method.key())]
     };
     let old_item = at.parent().filter(|_| is_only_operation).filter(|item| {
         let others = entries(item.lookup(&draft.parsed.value)).count();
         others == 1
     });
     let removed = old_item.unwrap_or_else(|| at.clone());
-    draft.apply_all(vec![copy, Change::Remove { at: removed }])
+    changes.push(Change::Remove { at: removed });
+    draft.apply_all(changes)
 }
 
 #[cfg(test)]

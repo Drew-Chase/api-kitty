@@ -167,3 +167,67 @@ fn operations_are_not_written_beside_a_shared_path() {
     assert!(matches!(refused, Err(SpecError::SharedPath { .. })));
     assert_eq!(document.text(), text);
 }
+
+const SHARED_PARAMETERS: &str = "openapi: 3.1.0
+paths:
+  /a/{id}:
+    # Used by every method
+    parameters:
+      - {name: id, in: path, required: true} # id
+    get:
+      responses:
+        '200': {description: ok}
+        '404': {description: no}
+    # Changes it
+    put:
+      responses:
+        '200': {description: ok}
+        '404': {description: no}
+";
+
+#[test]
+fn moving_to_a_new_path_brings_the_shared_parameters() {
+    let mut document = Document::parse(SHARED_PARAMETERS, Format::Yaml).unwrap();
+    let before = document.problems().len();
+    let moved = document
+        .move_operation(&at("/paths/~1a~1{id}/put"), "/b/{id}", Method::Patch)
+        .unwrap();
+    let (kept, put) = SHARED_PARAMETERS.split_once("    # Changes it\n").unwrap();
+    let start = kept.find("    # Used by").unwrap();
+    let end = kept.find("    get:").unwrap();
+    let parameters = &kept[start..end];
+    let put = put.replace("put:", "patch:");
+    assert_eq!(
+        document.text(),
+        format!("{kept}  /b/{{id}}:\n{parameters}    # Changes it\n{put}")
+    );
+    assert_eq!(document.operation(&moved).unwrap().parameters.len(), 1);
+    assert_eq!(document.problems().len(), before);
+    assert!(document.undo());
+    assert_eq!(document.text(), SHARED_PARAMETERS);
+}
+
+#[test]
+fn moving_an_operation_updates_references_into_it() {
+    let text = "openapi: 3.0.3\npaths:\n  /a:\n    parameters: []\n    get:\n      responses:\n        '200': {content: {a/b: {schema: {type: string}}}}\n        default: {$ref: '#/paths/~1a/get/responses/200'} # own\n    put: {x: {$ref: '#/paths/~1a/get/responses/200'}}\n  /b:\n    get: {x: {$ref: '#/paths/~1a/get/responses/200/content/a~1b/schema'}, y: {$ref: '#/paths/~1a/parameters/0'}}\n";
+    let get = at("/paths/~1a/get");
+    let targets = |document: &Document, start: &str| document.text().matches(start).count();
+
+    let mut document = Document::parse(text, Format::Yaml).unwrap();
+    document.move_operation(&get, "/a", Method::Post).unwrap();
+    let expected = text.replace("~1a/get", "~1a/post").replacen("    get:", "    post:", 1);
+    assert_eq!(document.text(), expected);
+
+    let mut document = Document::parse(text, Format::Yaml).unwrap();
+    document.move_operation(&get, "/c/{id}", Method::Post).unwrap();
+    assert_eq!(targets(&document, "'#/paths/~1c~1%7Bid%7D/post/responses/200"), 3);
+    assert_eq!(targets(&document, "'#/paths/~1a/parameters/0'"), 1);
+    assert_eq!(targets(&document, "~1a/get"), 0);
+
+    let mut document = Document::parse(text, Format::Yaml).unwrap();
+    document.remove(&at("/paths/~1a/put")).unwrap();
+    document.move_operation(&get, "/c", Method::Post).unwrap();
+    assert_eq!(targets(&document, "'#/paths/~1c/post/responses/200"), 2);
+    assert_eq!(targets(&document, "'#/paths/~1c/parameters/0'"), 1);
+    assert_eq!(targets(&document, "~1a"), 0);
+}
