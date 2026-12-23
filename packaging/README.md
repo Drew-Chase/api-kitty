@@ -2,7 +2,25 @@
 
 `just package` builds every package this system can make into `dist/`, named
 `api-kitten-v<version>-<system>-<processor><ending>`. The version comes from `app/Cargo.toml`. Every package carries
-`LICENSE` and the OFL texts of the bundled fonts.
+`LICENSE`, the OFL texts of the bundled fonts and `licenses/THIRD-PARTY-LICENSES.txt`. The AppImage adds the license of
+the `libxkbcommon-x11` it bundles.
+
+## Library licenses
+
+`just licenses` writes `licenses/THIRD-PARTY-LICENSES.txt` with `cargo-about` 0.9.3
+(`cargo install cargo-about --version 0.9.3 --locked`), for all six platforms at once. It then adds notices that
+`cargo-about` skips, such as the ones for borrowed code and icons. CI fails when the file is out of date, so run it after
+every dependency change, Dependabot's included. A license that isn't in `licenses/about.toml` also fails. Check that its
+terms suit a paid app before adding it.
+
+## install.sh
+
+- It installs to `~/.local/lib/api-kitten` with a link in `~/.local/bin`. The user owns that folder, so the app can
+  update itself there. The app's data is in `~/.local/share/apikitten` and is never touched.
+- The icon and desktop file are inside the script, so it works when piped from `curl`. A test compares them with the
+  originals.
+- The desktop file starts the program by its full path, because launchers often don't have `~/.local/bin` in their path.
+- It works only once the releases are public, except with `--file`.
 
 | System | Recipes | Tools needed beyond Rust |
 |---|---|---|

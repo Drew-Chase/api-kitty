@@ -43,6 +43,8 @@ Read this first when starting on a new machine or in a new session. Keep it curr
   copy the version's section into the release afterwards.
 - **Updates:** the app updates itself from GitHub releases. That works only once the repository, or one holding the
   releases, is public. Downloads are checked against checksums but not signed.
+- **Library licenses:** run `just licenses` and commit the result after every dependency change, or CI fails. See
+  [packaging/README.md](packaging/README.md).
 - **Not tested yet:** updating on Windows and macOS and through `.deb` and `.rpm`, the setup program's update mode, using the app on Windows or macOS (including the window buttons and the space for
   the traffic lights there), the system keychain, the window buttons and dragging on a real desktop, screen readers, and running the MSI, macOS,
   Flatpak and ARM packages. CI does run the tests on Windows and macOS.

@@ -7,6 +7,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added
+
+- The licenses of the third-party libraries in the app, in every package.
+- `install.sh`, which installs the app and adds it to the launcher on Arch Linux and other Linux systems.
+
 ## [0.1.0] - 2026-12-22
 
 The first release of API Kitten, a desktop app for creating and testing API endpoints where your OpenAPI file is the

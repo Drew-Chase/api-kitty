@@ -38,6 +38,16 @@ Every release has these packages:
 | macOS | Portable zip, `.dmg` |
 | Linux | Portable `tar.gz`, `.deb`, `.rpm`, AppImage, Flatpak |
 
+### Installing on Linux with a script
+
+`install.sh` installs the newest release for your user on Arch Linux and other Linux systems. It checks the download, adds API Kitten to your launcher and needs no root access. On Arch it also offers to install missing system libraries.
+
+```
+curl -fsSL https://raw.githubusercontent.com/drew-chase/api-kitty/master/install.sh | sh
+```
+
+To install a `.tar.gz` you already downloaded, run `./install.sh --file <path>`. To remove the app and keep its settings, run `./install.sh --uninstall`.
+
 ## Building
 
 You need:
@@ -66,4 +76,4 @@ cargo run -p api-kitten
 
 API Kitten has its own license. See [LICENSE](LICENSE) for the terms. In short, the free edition costs nothing at home and at work, Pro features need a paid license, and you may read the source and change it for your own use, but not sell it or build a competing product from it. It is not an open source license.
 
-The bundled fonts in [.design/assets/fonts](.design/assets/fonts) are licensed under the SIL Open Font License.
+The libraries in the app keep their own licenses, listed in [THIRD-PARTY-LICENSES.txt](packaging/licenses/THIRD-PARTY-LICENSES.txt). The bundled fonts in [.design/assets/fonts](.design/assets/fonts) are licensed under the SIL Open Font License.
