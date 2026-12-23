@@ -1,7 +1,9 @@
 #[cfg(target_os = "linux")]
 mod x11;
 
-use gpui_kit::{App, AppContext, Decorations, Task, Window, WindowControls, WindowDecorations};
+#[cfg(target_os = "linux")]
+use gpui_kit::AppContext;
+use gpui_kit::{App, Decorations, Task, Window, WindowControls, WindowDecorations};
 
 pub const CHANGES_WHILE_OPEN: bool = cfg!(target_os = "linux");
 

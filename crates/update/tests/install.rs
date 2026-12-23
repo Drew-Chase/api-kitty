@@ -1,5 +1,5 @@
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use tempfile::TempDir;
@@ -11,7 +11,7 @@ const OLD: &[u8] = b"the old program";
 const NEW: &[u8] = b"the new program";
 
 struct Copy {
-    folder: TempDir,
+    _folder: TempDir,
     program: PathBuf,
 }
 
@@ -20,7 +20,10 @@ impl Copy {
         let folder = tempfile::tempdir().unwrap();
         let program = folder.path().join("api-kitten");
         fs::write(&program, OLD).unwrap();
-        Self { folder, program }
+        Self {
+            _folder: folder,
+            program,
+        }
     }
 
     fn content(&self) -> Vec<u8> {
@@ -143,11 +146,11 @@ fn an_app_image_stays_runnable() {
     use std::os::unix::fs::PermissionsExt;
 
     let copy = Copy::new();
-    let image: &Path = &copy.folder.path().join("kitten.AppImage");
-    fs::write(image, OLD).unwrap();
-    let installation = Installation::AppImage(image.to_owned());
+    let image = copy.program.with_file_name("kitten.AppImage");
+    fs::write(&image, OLD).unwrap();
+    let installation = Installation::AppImage(image.clone());
     let release = FakeRelease::new("0.2.0").file(asset(&installation), NEW.to_vec());
     update(release.with_checksums(), &installation).unwrap();
-    assert_eq!(fs::read(image).unwrap(), NEW);
-    assert_eq!(fs::metadata(image).unwrap().permissions().mode() & 0o777, 0o755);
+    assert_eq!(fs::read(&image).unwrap(), NEW);
+    assert_eq!(fs::metadata(&image).unwrap().permissions().mode() & 0o777, 0o755);
 }
