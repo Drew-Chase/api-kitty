@@ -52,16 +52,7 @@ impl Document {
     }
 
     pub fn new_spec(title: &str, format: Format) -> Self {
-        let mut document = Self {
-            format,
-            path: None,
-            text: String::new(),
-            saved_text: String::new(),
-            parsed: Parsed::empty(),
-            parsed_lines: LineIndex::new(""),
-            syntax_error: None,
-            history: History::default(),
-        };
+        let mut document = Self::blank(format);
         let content = json!({
             "openapi": "3.1.0",
             "info": { "title": title, "version": "0.1.0" },
@@ -72,6 +63,32 @@ impl Document {
             document.history = History::default();
         }
         document
+    }
+
+    pub fn imported(content: Value, format: Format) -> Result<Self, SpecError> {
+        let mut document = Self::blank(format);
+        document.set(&Pointer::root(), content)?;
+        document.history = History::default();
+        Ok(document)
+    }
+
+    pub fn imported_text(text: impl Into<String>, format: Format) -> Result<Self, SpecError> {
+        let mut document = Self::parse(text, format)?;
+        document.saved_text = String::new();
+        Ok(document)
+    }
+
+    fn blank(format: Format) -> Self {
+        Self {
+            format,
+            path: None,
+            text: String::new(),
+            saved_text: String::new(),
+            parsed: Parsed::empty(),
+            parsed_lines: LineIndex::new(""),
+            syntax_error: None,
+            history: History::default(),
+        }
     }
 
     pub fn save(&mut self) -> Result<(), SpecError> {
@@ -301,6 +318,15 @@ impl Document {
         }
         self.deepest_at_line(&child.node, at, line)
     }
+}
+
+pub fn parse_value(text: &str, format: Format) -> Result<Value, SpecError> {
+    syntax::parse(text, format)
+        .map(|parsed| parsed.value)
+        .map_err(|error| SpecError::Syntax {
+            line: LineIndex::new(text).line_at(error.offset.min(text.len())),
+            message: error.message,
+        })
 }
 
 fn syntax_problem(text: &str, error: SyntaxError) -> Problem {

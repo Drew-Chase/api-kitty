@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 
-use crate::{Document, Format, OpenApiVersion, SpecError, whisker_cafe::at};
+use crate::{Document, Format, OpenApiVersion, SpecError, parse_value, whisker_cafe::at};
 
 fn yaml(text: &str) -> Document {
     Document::parse(text, Format::Yaml).unwrap()
@@ -20,6 +20,37 @@ fn a_new_spec_has_no_problems_and_no_history() {
         Document::new_spec("Cafe", Format::Yaml).text(),
         "openapi: 3.1.0\ninfo:\n  title: Cafe\n  version: 0.1.0\npaths: {}\n"
     );
+}
+
+#[test]
+fn an_imported_spec_starts_unsaved_and_cannot_be_undone_to_nothing() {
+    let content = json!({ "openapi": "3.1.0", "info": { "title": "Cafe", "version": "1" }, "paths": {} });
+    for format in [Format::Yaml, Format::Json] {
+        let mut document = Document::imported(content.clone(), format).unwrap();
+        assert_eq!(document.value(), &content);
+        assert!(document.is_dirty());
+        assert!(document.path().is_none());
+        assert!(!document.undo());
+    }
+}
+
+#[test]
+fn imported_text_is_kept_as_written_and_starts_unsaved() {
+    let text = "# our cafe\nopenapi: 3.0.3\n";
+    let document = Document::imported_text(text, Format::Yaml).unwrap();
+    assert_eq!(document.text(), text);
+    assert!(document.is_dirty());
+    assert!(!document.can_undo());
+}
+
+#[test]
+fn values_can_be_read_without_being_a_spec() {
+    let read = |text| parse_value(text, Format::Yaml);
+    assert_eq!(
+        read("swagger: 1\nb: [x]\n").unwrap(),
+        json!({ "swagger": 1, "b": ["x"] })
+    );
+    assert!(matches!(read("a: 1\nb: [\n"), Err(SpecError::Syntax { line, .. }) if line >= 2));
 }
 
 #[test]
