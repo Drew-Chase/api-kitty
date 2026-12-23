@@ -8,6 +8,7 @@ pub mod screens;
 pub mod services;
 mod startup;
 pub mod state;
+mod window_frame;
 mod worker;
 
 use std::ffi::OsString;

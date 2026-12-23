@@ -6,9 +6,15 @@ use super::SettingsDialog;
 use super::editor::code_size_row;
 use super::row::setting_row;
 use crate::commands::ResetLayout;
+use crate::window_frame;
 
 const CARD_WIDTH: f32 = 150.;
 const CARD_HEIGHT: f32 = 85.;
+const SYSTEM_FRAME_HINT: &str = if window_frame::CHANGES_WHILE_OPEN {
+    "Your system draws the title bar and window buttons"
+} else {
+    "Your system draws the title bar and window buttons. Changes the next time you open the app"
+};
 const THEMES: [(ThemeChoice, Appearance, &str); 2] = [
     (ThemeChoice::Dark, Appearance::Dark, "Night"),
     (ThemeChoice::Light, Appearance::Light, "Day"),
@@ -36,6 +42,12 @@ impl SettingsDialog {
             .on_change(cx.listener(|dialog, on: &bool, _, cx| {
                 let on = *on;
                 dialog.change(move |settings| settings.reduce_motion = on, cx);
+            }));
+        let system_frame = Switch::new("system-window-frame", settings.system_window_frame)
+            .accessible_label("Use the system window frame")
+            .on_change(cx.listener(|dialog, on: &bool, _, cx| {
+                let on = *on;
+                dialog.change(move |settings| settings.system_window_frame = on, cx);
             }));
         let reset = Button::new("reset-layout", "Reset layout")
             .icon(Icon::Reset)
@@ -69,6 +81,12 @@ impl SettingsDialog {
                 cx,
             ))
             .child(setting_row("Reduce motion", "Stops the sending animation", motion, cx))
+            .child(setting_row(
+                "Use the system window frame",
+                SYSTEM_FRAME_HINT,
+                system_frame,
+                cx,
+            ))
             .child(setting_row(
                 "Panel layout",
                 "Put every panel back where it started",

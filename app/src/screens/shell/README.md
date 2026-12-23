@@ -11,6 +11,20 @@ The window frame, the dock layouts and the dialogs that sit above them.
   only then runs the command. This is deferred because drawing inside an event handler
   is not allowed.
 
+## The window frame
+
+- `src/window_frame.rs` decides who draws the title bar and its buttons. By default the app does. The "Use the system
+  window frame" setting hands it to the system.
+- On Linux the setting changes an open window. Windows and macOS fix the frame when a window is created, so there it
+  changes the next time the app opens.
+- On Linux, minimize and maximize show only if the system says it can do them. Wayland compositors say so for each
+  window (`wm_capabilities`), and X11 window managers list it on the root window (`_NET_SUPPORTED`). Nothing looks at
+  the name of the desktop. A system that says nothing gets every button. Hyprland reports maximize but not minimize.
+- Some compositors, such as Hyprland, claim to draw the frame even when asked not to, and then draw no buttons. So the
+  app keeps its buttons unless the setting is on. With the setting on, the app still draws them if the system can't.
+- On macOS the traffic lights sit inside the title bar and the logo starts to their right. That space closes up in
+  full screen and with the system frame.
+
 ## Docking
 
 - Panels are created once and shared by the views. Views are built when first shown, but

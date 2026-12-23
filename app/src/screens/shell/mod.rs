@@ -17,7 +17,8 @@ use kitten_ui::{
 };
 
 use crate::screens::welcome::Welcome;
-use crate::state::{AppState, Notice, NoticeKind, OpenDocument, Workspace, WorkspaceEvent};
+use crate::state::{AppSettings, AppState, Notice, NoticeKind, OpenDocument, Workspace, WorkspaceEvent};
+use crate::window_frame::{self, WindowFrame};
 use overlay::Overlay;
 use status::StatusBar;
 use workbench::Workbench;
@@ -35,6 +36,7 @@ pub struct Shell {
     focus: FocusHandle,
     focus_to_return: Option<FocusHandle>,
     may_drag_window: bool,
+    window_frame: WindowFrame,
     document_changes: Option<Subscription>,
     _subscriptions: Vec<Subscription>,
 }
@@ -50,6 +52,7 @@ impl Shell {
         });
         let focus = cx.focus_handle();
         focus.focus(window, cx);
+        let window_frame = WindowFrame::of_new_window(state.settings.read(cx).current().system_window_frame);
         let mut shell = Self {
             welcome: cx.new(|cx| Welcome::new(state.clone(), window, cx)),
             status: cx.new(|cx| StatusBar::new(state.clone(), cx)),
@@ -59,10 +62,12 @@ impl Shell {
             focus,
             focus_to_return: None,
             may_drag_window: false,
+            window_frame,
             document_changes: None,
             _subscriptions: subscriptions,
         };
         shell.follow_document(window, cx);
+        shell.find_supported_buttons(cx);
         shell
     }
 
@@ -80,12 +85,36 @@ impl Shell {
             cx.subscribe_in(&state.workspace, window, Self::on_workspace_event),
             cx.observe(&state.workspace, |_, _, cx| cx.notify()),
             cx.observe(workbench, |_, _, cx| cx.notify()),
+            cx.observe_in(&state.settings, window, Self::follow_window_frame),
             cx.on_focus_lost(window, |shell, window, cx| {
                 if shell.overlay.is_none() {
                     shell.return_focus(window, cx);
                 }
             }),
         ]
+    }
+
+    fn follow_window_frame(&mut self, settings: Entity<AppSettings>, window: &mut Window, cx: &mut Context<Self>) {
+        let uses_system = settings.read(cx).current().system_window_frame;
+        if self.window_frame.change(uses_system) {
+            window.request_decorations(window_frame::wanted_decorations(uses_system));
+        }
+        cx.notify();
+    }
+
+    fn find_supported_buttons(&self, cx: &mut Context<Self>) {
+        let Some(finding) = window_frame::ask_window_manager(cx) else {
+            return;
+        };
+        cx.spawn(async move |shell, cx| {
+            if let Some(supported) = finding.await {
+                let _ = shell.update(cx, |shell, cx| {
+                    shell.window_frame.set_supported(supported);
+                    cx.notify();
+                });
+            }
+        })
+        .detach();
     }
 
     fn on_workspace_event(

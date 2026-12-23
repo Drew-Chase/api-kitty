@@ -367,6 +367,7 @@ dependencies = [
  "tracing-subscriber",
  "url",
  "winresource",
+ "x11rb",
 ]
 
 [[package]]

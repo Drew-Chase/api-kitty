@@ -1,6 +1,6 @@
 use gpui_kit::{
-    App, Context, Decorations, Div, InteractiveElement, IntoElement, MouseButton, MouseDownEvent, ParentElement,
-    Styled, Window, WindowControlArea, div, prelude::FluentBuilder, px,
+    App, Context, Div, InteractiveElement, IntoElement, MouseButton, MouseDownEvent, ParentElement, Styled, Window,
+    WindowControlArea, div, prelude::FluentBuilder, px,
 };
 use kitten_ui::{
     frame::{self, WindowButtons},
@@ -27,11 +27,17 @@ impl Shell {
             .pr(px(12.))
             .child(logo())
             .child(subheading("kitten").size(WORDMARK_SIZE));
-        let buttons = has_own_buttons(window)
-            .then(|| WindowButtons::new(|_, window, cx| window.dispatch_action(Box::new(Quit), cx)));
+        let supported = self.window_frame.supported(window);
+        let buttons = self.window_frame.has_app_buttons(window).then(|| {
+            WindowButtons::new(|_, window, cx| window.dispatch_action(Box::new(Quit), cx))
+                .can_minimize(supported.minimize)
+                .can_maximize(supported.maximize)
+        });
         let name = file_name(self.state.active_document(cx).as_ref().map(|open| open.read(cx)), cx);
         frame::title_bar(cx)
-            .when(cfg!(target_os = "macos"), |bar| bar.pl(px(TRAFFIC_LIGHTS_WIDTH)))
+            .when(self.window_frame.has_traffic_lights(window), |bar| {
+                bar.pl(px(TRAFFIC_LIGHTS_WIDTH))
+            })
             .when(buttons.is_none(), |bar| bar.pr(px(8.)))
             .child(moves_window(brand, cx))
             .children(menus)
@@ -77,7 +83,7 @@ fn moves_window(area: Div, cx: &mut Context<Shell>) -> Div {
     let pressed = cx.listener(|shell, event: &MouseDownEvent, window, _| {
         shell.may_drag_window = event.click_count == 1;
         if event.click_count == 2 {
-            double_click(window);
+            double_click(shell.window_frame.supported(window).maximize, window);
         }
     });
     let moved = cx.listener(|shell, _, window, _| {
@@ -97,20 +103,17 @@ fn moves_window(area: Div, cx: &mut Context<Shell>) -> Div {
         .on_mouse_move(moved)
         .when(cfg!(target_os = "linux"), |area| {
             area.on_mouse_down(MouseButton::Right, |event, window, _| {
-                window.show_window_menu(event.position);
+                if window.window_controls().window_menu {
+                    window.show_window_menu(event.position);
+                }
             })
         })
 }
 
-fn double_click(window: &Window) {
+fn double_click(can_maximize: bool, window: &Window) {
     if cfg!(target_os = "macos") {
         window.titlebar_double_click();
-    } else {
+    } else if can_maximize {
         window.zoom_window();
     }
-}
-
-fn has_own_buttons(window: &Window) -> bool {
-    let is_framed_by_system = cfg!(target_os = "linux") && window.window_decorations() == Decorations::Server;
-    !cfg!(target_os = "macos") && !is_framed_by_system
 }

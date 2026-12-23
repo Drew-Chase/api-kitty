@@ -4,13 +4,13 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use gpui_kit::{App, AppContext, AsyncApp, TitlebarOptions, WindowDecorations, WindowOptions, point, px, size};
+use gpui_kit::{App, AppContext, AsyncApp, TitlebarOptions, WindowOptions, point, px, size};
 
 use crate::file_picker::SystemFilePicker;
 use crate::screens::shell::Shell;
 use crate::services::{Backend, Services};
 use crate::state::AppState;
-use crate::{APP_ID, commands, screens};
+use crate::{APP_ID, commands, screens, window_frame};
 
 const APP_NAME: &str = "API Kitten";
 const MIN_WIDTH: f32 = 960.;
@@ -64,16 +64,17 @@ async fn start(spec: Option<PathBuf>, cx: &mut AsyncApp) -> anyhow::Result<()> {
 }
 
 fn open_window(state: AppState, cx: &mut App) -> gpui_kit::Task<anyhow::Result<()>> {
+    let uses_system_frame = state.settings.read(cx).current().system_window_frame;
     let options = WindowOptions {
         app_id: Some(APP_ID.to_owned()),
         titlebar: Some(TitlebarOptions {
             title: Some(APP_NAME.into()),
-            appears_transparent: true,
-            traffic_light_position: Some(point(px(12.), px(12.))),
+            appears_transparent: !uses_system_frame,
+            traffic_light_position: (!uses_system_frame).then(|| point(px(12.), px(12.))),
         }),
-        window_decorations: Some(WindowDecorations::Client),
+        window_decorations: Some(window_frame::wanted_decorations(uses_system_frame)),
         window_min_size: Some(size(px(MIN_WIDTH), px(MIN_HEIGHT))),
-        app_owns_titlebar_drag: true,
+        app_owns_titlebar_drag: !uses_system_frame,
         ..WindowOptions::default()
     };
     let opening = gpui_kit::open_window(options, cx, |window, cx| cx.new(|cx| Shell::new(state, window, cx)));
