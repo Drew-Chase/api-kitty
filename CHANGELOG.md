@@ -7,6 +7,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-23
+
+Imported collections are saved where you choose, and specs can have a display name.
+
 ### Added
 
 - The window opens with the size, position and maximized or full screen state it had when you closed the app.
@@ -71,6 +75,7 @@ document. The packages are not signed yet, so Windows and macOS may warn you the
 - Packages for Windows, macOS and Linux on x86-64 and ARM64: `setup.exe`, `setup.msi` and portable zip for Windows,
   `.dmg` and portable zip for macOS, and `.deb`, `.rpm`, AppImage, Flatpak and `tar.gz` for Linux.
 
-[Unreleased]: https://github.com/drew-chase/api-kitty/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/drew-chase/api-kitty/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/drew-chase/api-kitty/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/drew-chase/api-kitty/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/drew-chase/api-kitty/releases/tag/v0.1.0

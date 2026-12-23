@@ -25,7 +25,7 @@ Key facts:
   lives in local app data and is **never** written to the spec.
 - **Design:** `.design/tokens.json` is the source of truth for colors. Pixel-art
   chrome, clean monospace for code and data, dark and light themes, dockable panels.
-- **Status:** every screen is built, and v0.2.0 is the newest release. See "Current Work" below.
+- **Status:** every screen is built, and v0.3.0 is the newest release. See "Current Work" below.
 - **Decided on 2026-12-22:** OpenAPI 3.0 and 3.1; saving keeps YAML comments and key
   order; secrets go in the system keychain; `reqwest` sends requests; no code comments;
   a free edition and a paid Pro edition under the custom license in [LICENSE](LICENSE).
