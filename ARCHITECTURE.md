@@ -69,6 +69,8 @@ impl Document {
     pub fn path(&self) -> Option<&Path>;
     pub fn format(&self) -> Format;
     pub fn version(&self) -> Option<OpenApiVersion>;
+    pub fn name(&self) -> Option<String>;
+    pub fn set_name(&mut self, name: &str) -> Result<(), SpecError>;
     pub fn text(&self) -> &str;
     pub fn value(&self) -> &serde_json::Value;
     pub fn syntax_error(&self) -> Option<&Problem>;
@@ -105,6 +107,7 @@ impl Document {
     pub fn apply_fix(&mut self, fix: &Fix) -> Result<(), SpecError>;
 }
 
+pub const NAME_KEY: &str;
 pub fn parse_value(text: &str, format: Format) -> Result<serde_json::Value, SpecError>;
 
 pub enum Method { Get, Post, Put, Patch, Delete, Head, Options, Trace }
@@ -190,12 +193,14 @@ pub struct Storage { .. }
 impl Storage {
     pub fn open() -> Result<Self, StorageError>;
     pub fn open_at(root: PathBuf, secrets: Arc<dyn SecretStore>) -> Result<Self, StorageError>;
+    pub fn collections_folder(&self) -> PathBuf;
     pub fn settings(&self) -> Settings;
     pub fn save_settings(&self, settings: &Settings) -> Result<(), StorageError>;
     pub fn window(&self) -> Option<WindowPlacement>;
     pub fn save_window(&self, window: &WindowPlacement) -> Result<(), StorageError>;
     pub fn recent_files(&self) -> Vec<RecentFile>;
     pub fn remember_file(&self, path: &Path, title: &str) -> Result<(), StorageError>;
+    pub fn remember_name(&self, path: &Path, name: Option<&str>) -> Result<(), StorageError>;
     pub fn forget_file(&self, path: &Path) -> Result<(), StorageError>;
     pub fn history(&self, spec: &SpecKey) -> Vec<HistoryEntry>;
     pub fn add_history(&self, spec: &SpecKey, entry: HistoryEntry) -> Result<(), StorageError>;
@@ -221,7 +226,7 @@ pub enum ThemeChoice { System, Dark, Light }
 pub struct WindowPlacement { pub state: WindowState, pub x: f32, pub y: f32, pub width: f32, pub height: f32, pub display: Option<Uuid> }
 pub enum WindowState { Normal, Maximized, Fullscreen }
 pub enum InterfaceFont { Pixel, ClearMono, System }
-pub struct RecentFile { pub path: PathBuf, pub title: String, pub opened_at: jiff::Timestamp, pub endpoint_count: Option<u32> }
+pub struct RecentFile { pub path: PathBuf, pub title: String, pub opened_at: jiff::Timestamp, pub endpoint_count: Option<u32>, pub name: Option<String> }
 pub struct HistoryEntry { pub id: Uuid, pub sent_at: jiff::Timestamp, pub method: String, pub path: String, pub server: String, pub status: Option<u16>, pub error: Option<String>, pub elapsed_ms: u64 }
 ```
 
@@ -250,9 +255,12 @@ pub struct Listing { pub is_installed: bool, pub collections: Vec<Listed>, pub m
 pub struct Listed { pub name: String, pub detail: String, pub origin: Origin }
 pub enum Origin { BrunoFolder(PathBuf), InsomniaData { folder: PathBuf, workspace: String }, Postman(String), File(PathBuf) }
 
+impl Origin { pub fn folder(&self) -> Option<&Path>; }
+
 pub fn load(origin: &Origin) -> Result<Vec<Loaded>, ImportError>;
 impl Loaded {
     pub fn name(&self) -> &str;
+    pub fn is_from_postman(&self) -> bool;
     pub fn convert(&self, format: Format) -> Result<Imported, ImportError>;
 }
 pub struct Imported { pub name: String, pub document: Document, pub report: Report }

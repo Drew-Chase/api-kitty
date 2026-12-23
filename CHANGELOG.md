@@ -10,9 +10,15 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 ### Added
 
 - The window opens with the size, position and maximized or full screen state it had when you closed the app.
+- A spec can have a display name, which the app shows instead of its file name. Set it with **File > Set display name**. It
+  is kept in the spec as `x-apikitten-name`.
+- Importing asks where to save each spec, one by one or all in one folder. Bruno and Insomnia collections go next to their
+  source by default, and Postman collections go in the app's `collections` folder. Existing files are never replaced unless
+  you choose them.
 
 ### Changed
 
+- Imported specs are saved and named after their collection, instead of staying unsaved.
 - The window is 1280 by 720 the first time it opens, and can be made as narrow as 800 pixels instead of 960.
 - While a menu in the menu bar is open, moving the mouse over another one opens it.
 

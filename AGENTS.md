@@ -45,7 +45,8 @@ Read this first when starting on a new machine or in a new session. Keep it curr
   releases, is public. Downloads are checked against checksums but not signed.
 - **Library licenses:** run `just licenses` and commit the result after every dependency change, or CI fails. See
   [packaging/README.md](packaging/README.md).
-- **Import:** Bruno, Postman and Insomnia collections become new specs through `crates/import`. It is free, not Pro. Its
+- **Import:** Bruno, Postman and Insomnia collections become new specs through `crates/import`. It is free, not Pro. The app
+  asks where to save each one, and copies its name to `x-apikitten-name`, the display name of a spec. Its
   [README.md](crates/import/README.md) has the conversion rules and limits.
 - **Not tested yet:** importing with a real Postman account or from a real Insomnia installation, updating on Windows and macOS and through `.deb` and `.rpm`, the setup program's update mode, using the app on Windows or macOS (including the window buttons and the space for
   the traffic lights there), the system keychain, the window buttons and dragging on a real desktop, screen readers, and running the MSI, macOS,
@@ -119,7 +120,7 @@ When reasoning about a change or answering a question about impact, work through
 
 - **Development is on Windows:** watch path separators and line endings. Do not
   change a spec's existing line endings when saving.
-- **File system:** write only to specs the user opened and to local app data.
+- **File system:** write only to specs the user opened, to places the user confirmed while importing, and to local app data.
 - **Failure modes:** treat specs and HTTP responses as untrusted input. Handle
   malformed files, circular `$ref`s, network loss, timeouts, and very large bodies.
 - Check for platform-conditional code (`#[cfg(...)]`) when code must run in more

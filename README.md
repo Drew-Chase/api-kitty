@@ -14,9 +14,13 @@ API Kitten is in early development. [CHANGELOG.md](CHANGELOG.md) lists what each
 - **Comments and key order survive saving.** Saving changes only the lines that were edited. Indentation and line endings stay as they were.
 - **Secrets stay in the system keychain.** Tokens and passwords are never written to a spec, to request history or to logs.
 
+## Display names
+
+**File > Set display name** gives a spec a name that the app shows instead of its file name, so `openapi-v3.json` can appear as "Whisker Cafe". The name is kept in the spec as `x-apikitten-name`, an extension field that other OpenAPI tools ignore.
+
 ## Importing collections
 
-**File > Import collections** turns a collection into a new OpenAPI 3.1 spec, which stays unsaved until you save it.
+**File > Import collections** turns a collection into a new OpenAPI 3.1 spec, named after the collection. Before anything is written, you choose where each spec is saved. By default a Bruno or Insomnia collection goes next to its source, and a Postman collection goes in the `collections` folder of the app's data.
 
 | From | What you can import |
 | --- | --- |
