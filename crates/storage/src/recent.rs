@@ -15,6 +15,8 @@ pub struct RecentFile {
     pub opened_at: Timestamp,
     #[serde(default)]
     pub endpoint_count: Option<u32>,
+    #[serde(default)]
+    pub name: Option<String>,
 }
 
 impl RecentFile {
@@ -38,6 +40,7 @@ impl Storage {
                 title: title.to_owned(),
                 opened_at: Timestamp::now(),
                 endpoint_count,
+                name: None,
             };
             files.insert(0, entry);
             files.truncate(RECENT_LIMIT);
@@ -49,6 +52,15 @@ impl Storage {
         self.update(&self.recent_path(), |files: &mut Vec<RecentFile>| {
             if let Some(file) = files.iter_mut().find(|file| identity_of(&file.path) == identity) {
                 file.endpoint_count = Some(count);
+            }
+        })
+    }
+
+    pub fn remember_name(&self, path: &Path, name: Option<&str>) -> Result<(), StorageError> {
+        let identity = identity_of(path);
+        self.update(&self.recent_path(), |files: &mut Vec<RecentFile>| {
+            if let Some(file) = files.iter_mut().find(|file| identity_of(&file.path) == identity) {
+                file.name = name.map(str::to_owned);
             }
         })
     }

@@ -27,7 +27,7 @@ impl UnsavedChangesDialog {
     pub fn new(state: AppState, documents: Vec<Entity<OpenDocument>>, _: &mut Window, cx: &mut Context<Self>) -> Self {
         let unsaved = documents.into_iter().map(|document| {
             let open = document.read(cx);
-            let (name, changes) = (open.file_name().to_string(), open.unsaved_changes());
+            let (name, changes) = (open.display_name(), open.unsaved_changes());
             Unsaved {
                 document,
                 name,

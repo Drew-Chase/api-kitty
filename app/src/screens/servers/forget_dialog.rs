@@ -112,7 +112,7 @@ impl ForgetDialog {
 
 impl Render for ForgetDialog {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let file = self.document.read(cx).file_name();
+        let file = self.document.read(cx).display_name();
         Dialog::new("forget-local-data", "Forget local data?")
             .width(520.)
             .on_close(cx.listener(|_, _, _, cx| cx.emit(DismissEvent)))

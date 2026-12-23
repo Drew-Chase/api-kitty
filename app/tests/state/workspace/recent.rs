@@ -3,6 +3,15 @@ use gpui_kit::TestAppContext;
 use crate::support::{SPEC, TestApp};
 
 #[gpui_kit::test]
+fn a_display_name_is_remembered(cx: &mut TestAppContext) {
+    let app = TestApp::start(cx);
+    app.open_text(&format!("{SPEC}x-apikitten-name: Cat API\n"), cx);
+    app.state.workspace.read_with(cx, |workspace, _| {
+        assert_eq!(workspace.recent()[0].name.as_deref(), Some("Cat API"));
+    });
+}
+
+#[gpui_kit::test]
 fn opened_files_are_remembered_with_their_details(cx: &mut TestAppContext) {
     let app = TestApp::start(cx);
     app.open_text(SPEC, cx);

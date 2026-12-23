@@ -163,12 +163,16 @@ impl OpenDocument {
     }
 
     pub fn file_name(&self) -> String {
-        let title = self.outline().title.trim();
+        let title = self.outline().label();
         match self.path().and_then(Path::file_name) {
             Some(name) => name.to_string_lossy().into_owned(),
             None if title.is_empty() => UNTITLED.to_owned(),
             None => title.to_owned(),
         }
+    }
+
+    pub fn display_name(&self) -> String {
+        self.outline().name.clone().unwrap_or_else(|| self.file_name())
     }
 
     pub fn is_dirty(&self) -> bool {

@@ -62,3 +62,19 @@ fn a_file_can_be_forgotten() {
 
     assert!(storage.recent_files().is_empty());
 }
+
+#[test]
+fn a_name_is_kept_until_the_file_has_none() {
+    let folder = tempfile::tempdir().unwrap();
+    let storage = Storage::open_at(
+        folder.path().join("data"),
+        std::sync::Arc::new(crate::SessionStore::new()),
+    )
+    .unwrap();
+    let path = folder.path().join("spec.yaml");
+    storage.remember_file(&path, "Spec").unwrap();
+    storage.remember_name(&path, Some("Cats")).unwrap();
+    assert_eq!(storage.recent_files()[0].name.as_deref(), Some("Cats"));
+    storage.remember_name(&path, None).unwrap();
+    assert_eq!(storage.recent_files()[0].name, None);
+}

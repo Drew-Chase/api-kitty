@@ -3,8 +3,8 @@ use kitten_ui::{dock::WindowEdge, prelude::*};
 
 use super::Shell;
 use crate::commands::{
-    self, CancelRequest, CloseSpec, Command, ImportCollections, NewEndpoint, NewSpec, OpenPalette, OpenSettings,
-    OpenSpec, Quit, Redo, ResetLayout, SaveSpec, SaveSpecAs, SendRequest, ShowReleases, Undo,
+    self, CancelRequest, CloseSpec, Command, ImportCollections, NameSpec, NewEndpoint, NewSpec, OpenPalette,
+    OpenSettings, OpenSpec, Quit, Redo, ResetLayout, SaveSpec, SaveSpecAs, SendRequest, ShowReleases, Undo,
 };
 use crate::state::{OpenDocument, View, Workspace};
 
@@ -71,6 +71,7 @@ impl Shell {
         self.with_open_specs(menu, cx)
             .item(context.document_item("Save", SaveSpec, cx))
             .item(context.document_item("Save as", SaveSpecAs, cx))
+            .item(context.document_item("Set display name", NameSpec, cx))
             .item(context.document_item("Close spec", CloseSpec, cx))
             .separator()
             .item(context.item("Settings", OpenSettings, cx))
@@ -92,11 +93,11 @@ impl Shell {
     }
 
     fn open_spec(&self, document: &Entity<OpenDocument>, is_active: bool, cx: &App) -> MenuItem {
-        let name = document.read(cx).file_name();
+        let name = document.read(cx).display_name();
         let label = if document.read(cx).is_dirty() {
             format!("{name} (unsaved)")
         } else {
-            name.to_string()
+            name
         };
         let (workspace, document) = (self.state.workspace.clone(), document.clone());
         MenuItem::new(label).checked(is_active).on_select(move |_, _, cx| {

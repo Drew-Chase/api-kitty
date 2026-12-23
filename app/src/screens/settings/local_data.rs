@@ -14,7 +14,7 @@ impl SettingsDialog {
         let document = workspace.active_document().cloned();
         let recent_count = workspace.recent().len();
         let spec = document.as_ref().map(|document| document.read(cx));
-        let file = spec.map(|spec| spec.file_name());
+        let file = spec.map(|spec| spec.display_name());
         let secrets = match spec.map(|spec| spec.vault().read(cx).keeps_secrets()) {
             Some(false) => "Secrets for this spec are forgotten when you close API Kitten.",
             _ => "Secrets are kept in the system keychain when there is one.",

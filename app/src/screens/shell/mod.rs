@@ -164,8 +164,8 @@ fn toast_for(notice: &Notice) -> Toast {
 
 fn window_title(document: Option<&OpenDocument>) -> String {
     match document {
-        Some(document) if document.is_dirty() => format!("{} (unsaved) - {APP_NAME}", document.file_name()),
-        Some(document) => format!("{} - {APP_NAME}", document.file_name()),
+        Some(document) if document.is_dirty() => format!("{} (unsaved) - {APP_NAME}", document.display_name()),
+        Some(document) => format!("{} - {APP_NAME}", document.display_name()),
         None => APP_NAME.to_owned(),
     }
 }

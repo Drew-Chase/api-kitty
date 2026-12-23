@@ -58,8 +58,13 @@ fn search_button(cx: &App) -> Button {
 
 fn file_name(document: Option<&crate::state::OpenDocument>, cx: &App) -> Div {
     let name = document.map(|document| {
+        let file = document.path().filter(|_| document.outline().name.is_some());
+        let file = file.map(|_| note(document.file_name()).color(cx.colors().muted).truncate());
         line()
-            .child(subheading(document.file_name()).truncate())
+            .min_w_0()
+            .gap(px(8.))
+            .child(subheading(document.display_name()).truncate())
+            .children(file)
             .when(document.is_dirty(), |name| name.child(unsaved_marker(cx)))
     });
     div()

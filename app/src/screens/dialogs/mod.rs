@@ -1,8 +1,10 @@
+mod name_spec;
 mod new_endpoint;
 mod new_spec;
 mod save_conflict;
 mod unsaved_changes;
 
+pub use name_spec::NameSpecDialog;
 pub use new_endpoint::NewEndpointDialog;
 pub use new_spec::NewSpecDialog;
 pub use save_conflict::SaveConflictDialog;

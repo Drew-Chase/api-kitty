@@ -1,7 +1,7 @@
 use gpui_kit::{Focusable, TestAppContext, VisualTestContext};
 
 use super::*;
-use crate::commands::{NewEndpoint, NewSpec, OpenSettings, ResetLayout, ToggleHistory};
+use crate::commands::{NameSpec, NewEndpoint, NewSpec, OpenSettings, ResetLayout, ToggleHistory};
 use crate::support::get_cat;
 
 fn shows_history(shell: &Entity<Shell>, cx: &mut VisualTestContext) -> bool {
@@ -137,4 +137,26 @@ fn the_version_in_the_status_bar_opens_the_releases(cx: &mut TestAppContext) {
     click(&label, cx);
     draw(cx);
     assert_eq!(overlay(&shell, cx), Some(OverlayKind::Releases));
+}
+
+#[gpui_kit::test]
+fn a_display_name_replaces_the_file_name(cx: &mut TestAppContext) {
+    let app = TestApp::start(cx);
+    let document = app.open_text(SPEC, cx);
+    let (shell, cx) = open_shell(&app, cx);
+    let shown = |cx: &mut TestAppContext| document.read_with(cx, |document, _| document.display_name());
+    assert_eq!(shown(cx), "spec.yaml");
+    cx.dispatch_action(NameSpec);
+    assert_eq!(overlay(&shell, cx), Some(OverlayKind::NameSpec));
+    replace_text("Display name", "Cat API", cx);
+    click("Set name", cx);
+    assert_eq!(overlay(&shell, cx), None);
+    wait_until(cx, |cx| shown(cx) == "Cat API");
+    assert!(text(&document, cx).ends_with("x-apikitten-name: Cat API\n"));
+
+    cx.dispatch_action(NameSpec);
+    replace_text("Display name", " ", cx);
+    cx.simulate_keystrokes("enter");
+    wait_until(cx, |cx| shown(cx) == "spec.yaml");
+    assert_eq!(text(&document, cx), SPEC);
 }

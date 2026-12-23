@@ -10,6 +10,7 @@ use crate::state::OpenDocument;
 pub struct RecentSpec {
     pub path: PathBuf,
     pub title: String,
+    pub name: Option<String>,
     pub opened_at: Timestamp,
     pub endpoint_count: Option<u32>,
     pub is_missing: bool,
@@ -35,10 +36,12 @@ impl Workspace {
             return;
         };
         let title = document.outline().title.clone();
+        let name = document.outline().name.clone();
         let count = u32::try_from(document.outline().operations.len()).unwrap_or(u32::MAX);
         self.change_recent(
             move |storage| {
                 storage.remember_file(&path, &title)?;
+                storage.remember_name(&path, name.as_deref())?;
                 storage.remember_endpoint_count(&path, count)
             },
             cx,
@@ -77,6 +80,7 @@ fn read_recent(storage: &Storage) -> Vec<RecentSpec> {
             is_missing: file.is_missing(),
             path: file.path,
             title: file.title,
+            name: file.name,
             opened_at: file.opened_at,
             endpoint_count: file.endpoint_count,
         })

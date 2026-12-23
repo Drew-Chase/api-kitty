@@ -207,7 +207,7 @@ impl RequestPanel {
 
     fn gone(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let key = self.key(cx);
-        let file = self.document.read(cx).file_name();
+        let file = self.document.read(cx).display_name();
         let message = format!("{key} is no longer in {file}. Your values are kept, and come back when it does.");
         let can_undo = self.document.read(cx).spec().can_undo();
         let state = EmptyState::new(Mascot::Client, "This endpoint is gone").message(message);

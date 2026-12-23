@@ -31,7 +31,7 @@ pub fn recent_item(
         .use_keyed_state(("recent-focus", index), cx, |_, cx| cx.focus_handle())
         .read(cx)
         .clone();
-    let file_name = file_name_of(&spec.path);
+    let shown_name = spec.name.clone().unwrap_or_else(|| file_name_of(&spec.path));
     let path = shorten_path(&spec.path.to_string_lossy(), PATH_CHARS);
     let missing = spec.is_missing;
     let open = Rc::new(open);
@@ -49,13 +49,13 @@ pub fn recent_item(
     let body = column()
         .flex_1()
         .min_w_0()
-        .child(code(file_name.clone()).bold().truncate())
+        .child(code(shown_name.clone()).bold().truncate())
         .child(note(path).color(colors.muted));
     let meta = column().flex_none().items_end().child(details).child(age);
     div()
         .id(("recent", index))
         .role(Role::Button)
-        .aria_label(format!("Open {file_name}"))
+        .aria_label(format!("Open {shown_name}"))
         .relative()
         .flex()
         .items_center()

@@ -12,6 +12,13 @@ fn operation_keys_survive_being_written_down() {
 }
 
 #[test]
+fn a_name_is_shown_instead_of_the_title() {
+    assert_eq!(snapshot(SPEC).outline.label(), "Whiskers");
+    let named = format!("{SPEC}x-apikitten-name: Cat API\n");
+    assert_eq!(snapshot(&named).outline.label(), "Cat API");
+}
+
+#[test]
 fn the_outline_describes_the_spec() {
     let outline = snapshot(SPEC).outline;
     assert_eq!(outline.title, "Whiskers");

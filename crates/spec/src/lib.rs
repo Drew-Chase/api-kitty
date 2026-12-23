@@ -4,6 +4,7 @@ mod error;
 mod files;
 mod history;
 mod model;
+mod name;
 mod pointer;
 mod problems;
 mod refactor;
@@ -16,6 +17,7 @@ pub use model::{
     MediaType, Method, NamedSchema, OpenApiVersion, Operation, Parameter, ParameterLocation, RequestBody, Response,
     SecurityKind, SecurityRequirement, SecurityScheme, Server, ServerVariable,
 };
+pub use name::NAME_KEY;
 pub use pointer::Pointer;
 pub use problems::{Fix, Problem, Severity};
 pub use syntax::Format;

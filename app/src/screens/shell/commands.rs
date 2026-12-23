@@ -4,9 +4,9 @@ use super::Shell;
 use super::overlay::OverlayKind;
 use super::workbench::PanelKind;
 use crate::commands::{
-    CancelRequest, CloseSpec, ImportCollections, InstallUpdate, NewEndpoint, NewSpec, OpenPalette, OpenSettings,
-    OpenSpec, Quit, Redo, ResetLayout, SaveSpec, SaveSpecAs, SendRequest, ShowReleases, ToggleDocs, ToggleEndpoints,
-    ToggleHistory, ToggleProblems, ToggleResponse, Undo,
+    CancelRequest, CloseSpec, ImportCollections, InstallUpdate, NameSpec, NewEndpoint, NewSpec, OpenPalette,
+    OpenSettings, OpenSpec, Quit, Redo, ResetLayout, SaveSpec, SaveSpecAs, SendRequest, ShowReleases, ToggleDocs,
+    ToggleEndpoints, ToggleHistory, ToggleProblems, ToggleResponse, Undo,
 };
 use crate::state::{OpenDocument, Updates, Workspace};
 
@@ -75,6 +75,7 @@ impl Shell {
             }))
             .on_action(cx.listener(|shell, _: &NewSpec, window, cx| shell.open_new_spec(window, cx)))
             .on_action(cx.listener(|shell, _: &ImportCollections, window, cx| shell.open_import(window, cx)))
+            .on_action(cx.listener(|shell, _: &NameSpec, window, cx| shell.open_name_spec(window, cx)))
             .on_action(cx.listener(|shell, _: &NewEndpoint, window, cx| shell.open_new_endpoint(window, cx)))
     }
 

@@ -61,6 +61,7 @@ impl Snapshot {
 }
 
 pub struct Outline {
+    pub name: Option<String>,
     pub title: String,
     pub version: Option<OpenApiVersion>,
     pub version_text: String,
@@ -78,6 +79,7 @@ impl Outline {
             written.unwrap_or_default().to_owned()
         };
         Self {
+            name: document.name(),
             title: text_at("/info/title"),
             version: document.version(),
             version_text: text_at("/openapi"),
@@ -87,6 +89,10 @@ impl Outline {
             schemas: document.schemas(),
             security_schemes: document.security_schemes(),
         }
+    }
+
+    pub fn label(&self) -> &str {
+        self.name.as_deref().unwrap_or_else(|| self.title.trim())
     }
 
     pub fn operation(&self, key: &OperationKey) -> Option<&Operation> {

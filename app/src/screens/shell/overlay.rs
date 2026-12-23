@@ -4,7 +4,9 @@ use gpui_kit::{
 };
 
 use super::Shell;
-use crate::screens::dialogs::{NewEndpointDialog, NewSpecDialog, SaveConflictDialog, UnsavedChangesDialog};
+use crate::screens::dialogs::{
+    NameSpecDialog, NewEndpointDialog, NewSpecDialog, SaveConflictDialog, UnsavedChangesDialog,
+};
 use crate::screens::import::ImportDialog;
 use crate::screens::palette::{Palette, PaletteEvent};
 use crate::screens::releases::ReleasesDialog;
@@ -18,6 +20,7 @@ pub enum OverlayKind {
     Releases,
     NewSpec,
     Import,
+    NameSpec,
     NewEndpoint,
     UnsavedChanges,
     SaveConflict,
@@ -103,6 +106,18 @@ impl Shell {
             let state = self.state.clone();
             self.open_dialog(OverlayKind::Import, Vec::new(), window, cx, |window, cx| {
                 ImportDialog::new(&state, window, cx)
+            });
+        }
+    }
+
+    pub(super) fn open_name_spec(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(document) = self.state.active_document(cx) else {
+            return;
+        };
+        if self.accepts_commands() {
+            let documents = vec![document.entity_id()];
+            self.open_dialog(OverlayKind::NameSpec, documents, window, cx, |window, cx| {
+                NameSpecDialog::new(document, window, cx)
             });
         }
     }
