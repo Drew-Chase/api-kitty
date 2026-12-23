@@ -26,7 +26,22 @@ fn the_tarball_carries_the_program_and_every_license() {
 
     let file = fs::File::open(out).unwrap();
     let mut archive = tar::Archive::new(flate2::read::GzDecoder::new(file));
-    assert_eq!(archive.entries().unwrap().count(), 4);
+    let entries = archive
+        .entries()
+        .unwrap()
+        .map(|entry| entry.unwrap().path().unwrap().into_owned());
+    let mut names: Vec<_> = entries.map(|path| path.file_name().unwrap().to_owned()).collect();
+    names.sort();
+    assert_eq!(
+        names,
+        [
+            "JetBrainsMono-OFL.txt",
+            "LICENSE",
+            "PixelifySans-OFL.txt",
+            "THIRD-PARTY-LICENSES.txt",
+            BINARY
+        ]
+    );
 }
 
 #[test]

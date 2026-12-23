@@ -43,9 +43,19 @@ lint:
 check:
     cargo check --workspace --all-targets
 
+[doc("Writes the licenses of the libraries in the app, needs cargo-about 0.9.3")]
+[group("package")]
+licenses:
+    {{packager}} licenses
+
+[doc("Fails when the library licenses are out of date, needs cargo-about 0.9.3")]
+[group("check")]
+licenses-check:
+    {{packager}} licenses --check
+
 [doc("Runs everything CI checks")]
 [group("check")]
-ci: fmt-check lint test
+ci: fmt-check lint licenses-check test
 
 [doc("Installs the libraries needed to build on Debian and Ubuntu")]
 [group("develop")]

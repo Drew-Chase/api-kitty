@@ -53,9 +53,14 @@ impl Project {
         self.root.join("target/package").join(path)
     }
 
-    pub fn licenses(&self) -> [PathBuf; 3] {
+    pub fn third_party_licenses(&self) -> PathBuf {
+        self.packaging("licenses/THIRD-PARTY-LICENSES.txt")
+    }
+
+    pub fn licenses(&self) -> [PathBuf; 4] {
         [
             "LICENSE",
+            "packaging/licenses/THIRD-PARTY-LICENSES.txt",
             ".design/assets/fonts/JetBrainsMono-OFL.txt",
             ".design/assets/fonts/PixelifySans-OFL.txt",
         ]

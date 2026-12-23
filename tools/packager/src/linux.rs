@@ -67,6 +67,10 @@ pub fn appimage(project: &Project, binary: &Path, arch: Arch, out: &Path) -> Res
     files::empty_directory(&app_dir)?;
     copy_tree(&tree, &app_dir)?;
     bundle_libraries(binary, &app_dir.join("usr/lib"))?;
+    files::copy_into(
+        &[project.packaging("licenses/libxkbcommon.txt")],
+        &app_dir.join("usr/share/licenses").join(BINARY),
+    )?;
 
     let desktop = format!("{APP_ID}.desktop");
     let icon = format!("{APP_ID}.png");

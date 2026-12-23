@@ -24,6 +24,9 @@
         <File Source="$(var.SourceDir)\LICENSE" />
       </Component>
       <Component Directory="INSTALLFOLDER">
+        <File Source="$(var.SourceDir)\THIRD-PARTY-LICENSES.txt" />
+      </Component>
+      <Component Directory="INSTALLFOLDER">
         <File Source="$(var.SourceDir)\JetBrainsMono-OFL.txt" />
       </Component>
       <Component Directory="INSTALLFOLDER">

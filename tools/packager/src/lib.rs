@@ -3,6 +3,7 @@ pub mod artifact;
 pub mod checksums;
 pub mod files;
 pub mod icons;
+pub mod licenses;
 pub mod linux;
 pub mod macos;
 pub mod project;

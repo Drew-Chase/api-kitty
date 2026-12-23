@@ -4,7 +4,7 @@ use anyhow::{Result, ensure};
 use clap::{Parser, Subcommand};
 use packager::artifact::{Format, Platform};
 use packager::project::Project;
-use packager::{checksums, files, icons, linux, macos, windows};
+use packager::{checksums, files, icons, licenses, linux, macos, windows};
 
 #[derive(Parser)]
 #[command(about = "Builds the icons, packages and checksums of API Kitten")]
@@ -32,6 +32,11 @@ enum Command {
         #[arg(default_value = "dist")]
         directory: PathBuf,
     },
+    #[command(about = "Writes the licenses of the libraries in the app, needs cargo-about")]
+    Licenses {
+        #[arg(long, help = "Only fail when the file is out of date")]
+        check: bool,
+    },
     #[command(about = "Prints the app version, failing when a release tag doesn't match it")]
     Version {
         #[arg(long)]
@@ -48,6 +53,8 @@ fn main() -> Result<()> {
         Command::Icons => icons::write_all(&project.icon_source(), &project.staging("icons")),
         Command::Package { formats, binary, out } => package(&project, formats, binary, &project.root.join(out)),
         Command::Checksums { directory } => checksums::write(&project.root.join(directory)),
+        Command::Licenses { check: true } => licenses::check(&project),
+        Command::Licenses { check: false } => licenses::write(&project),
         Command::Version { tag } => {
             if let Some(tag) = tag {
                 project.check_tag(&tag)?;
