@@ -40,3 +40,26 @@ fn only_readable_text_becomes_a_literal_block() {
         assert_eq!(literal_header(text), None, "{text:?}");
     }
 }
+
+#[test]
+fn numbers_that_only_older_readers_see_are_quoted() {
+    for text in [
+        "0b101", "0b1_0", "+0b1", "+0x1f", "0x1_f", "0x1f", "0X1F", "0o17", "0o1_7", "+0o17", "1_000", "1,000",
+        "+1,000.5", "1_0.5e+3", "1_0E3",
+    ] {
+        assert!(!is_safe_plain(text, false), "{text}");
+    }
+    for text in [
+        "0b",
+        "0b12",
+        "0x",
+        "0xyz",
+        "0b1 x",
+        "10 cats",
+        "1.2.3",
+        "3 or 4, maybe",
+        "v1_0",
+    ] {
+        assert!(is_safe_plain(text, false), "{text}");
+    }
+}
