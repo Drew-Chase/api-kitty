@@ -10,7 +10,7 @@ use kitten_storage::{HistoryEntry, Timestamp, Uuid};
 use super::OpenDocument;
 use crate::request::{
     ActiveServer, BuildError, CredentialSlot, Redactor, RequestDraft, RequestPlan, SentRequest, ServerSelection,
-    auth_entries, credential_slots, required_schemes, server_scope,
+    auth_entries, credential_slots, required_schemes, secret_values, server_scope,
 };
 use crate::response::{Answer, FailureKind, SendFailure};
 use crate::state::{Exchange, OperationKey, RequestSession, Snapshot};
@@ -28,7 +28,7 @@ struct Attempt {
     selection: ServerSelection,
     options: RequestOptions,
     credentials: Task<Credentials>,
-    known_secrets: Vec<Secret>,
+    known_credentials: HashMap<CredentialSlot, Secret>,
     http: Arc<HttpClient>,
 }
 
@@ -113,7 +113,7 @@ impl OpenDocument {
             selection: self.server.clone(),
             options: self.settings.read(cx).request_options(),
             credentials: self.vault.update(cx, |vault, cx| vault.fetch(slots, cx)),
-            known_secrets: self.known_secrets(cx),
+            known_credentials: self.vault.read(cx).credentials().clone(),
             http: Arc::clone(&self.services.http),
         })
     }
@@ -203,11 +203,11 @@ async fn prepare(attempt: Attempt, cx: &mut AsyncApp) -> Result<Prepared, SendFa
         selection,
         options,
         credentials,
-        mut known_secrets,
+        mut known_credentials,
         ..
     } = attempt;
     let credentials = credentials.await.map_err(SendFailure::not_sent)?;
-    known_secrets.extend(credentials.values().cloned());
+    known_credentials.extend(credentials.clone());
     let building = cx.background_spawn(async move {
         let scope = server.as_ref().map(ActiveServer::secret_scope).unwrap_or_default();
         let schemes = required_schemes(&operation, &snapshot.outline.security_schemes, draft.security_choice);
@@ -219,7 +219,7 @@ async fn prepare(attempt: Attempt, cx: &mut AsyncApp) -> Result<Prepared, SendFa
             draft,
             options,
         };
-        let redactor = Redactor::new(&known_secrets).and_auth(&plan.auth);
+        let redactor = Redactor::new(&secret_values(&known_credentials)).and_auth(&plan.auth);
         let request = plan.build().map_err(|error| not_sent(&error, &redactor))?;
         let record = sent_record(&plan, selection, &redactor);
         Ok(Prepared {

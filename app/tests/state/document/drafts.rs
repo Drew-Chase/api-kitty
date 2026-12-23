@@ -5,7 +5,7 @@ use kitten_spec::ParameterLocation;
 
 use crate::request::{BodySource, CredentialField, CredentialSlot, FieldDraft, RequestDraft};
 use crate::state::{DocumentEvent, OpenDocument, RequestSession};
-use crate::support::{SPEC, TestApp, at, book_visit, get_cat, record_events, wait};
+use crate::support::{SPEC, TestApp, at, book_visit, get_cat, record_events, wait, wait_for_answer};
 
 const SAVE_DELAY: Duration = Duration::from_secs(1);
 
@@ -163,4 +163,52 @@ fn a_keychain_that_refuses_is_reported(cx: &mut TestAppContext) {
         matches!(event, DocumentEvent::Failed(message) if message.contains("Not every saved secret"))
     }));
     assert!(app.stored_text().contains("cafeToken"));
+}
+
+fn stored_after_login(user: &str, password: &str, cx: &mut TestAppContext) -> String {
+    let app = TestApp::start(cx);
+    let document = app.open_text(SPEC, cx);
+    let vault = document.read_with(cx, |document, _| document.vault().clone());
+    for (field, value) in [(CredentialField::Username, user), (CredentialField::Password, password)] {
+        let slot = CredentialSlot {
+            field,
+            ..credential("cafeLogin", "http://localhost:1")
+        };
+        vault.update(cx, |vault, cx| vault.set(slot, value, cx));
+    }
+    let session = document.update(cx, |document, cx| document.session(&book_visit(), cx));
+    cx.run_until_parked();
+    session.update(cx, |session, cx| {
+        let body = "{\"latest\": true, \"name\": \"test order\", \"note\": \"pw hunter2, Basic dGVzdDpodW50ZXIy\"}";
+        session.edit_draft(|draft| draft.body.text = body.to_owned(), cx);
+    });
+    wait(SAVE_DELAY, cx);
+    app.stored_text()
+}
+
+#[gpui_kit::test]
+fn a_user_name_does_not_cut_words_out_of_a_draft(cx: &mut TestAppContext) {
+    let stored = stored_after_login("test", "hunter2", cx);
+    assert!(stored.contains("latest") && stored.contains("test order"), "{stored}");
+    for secret in ["hunter2", "dGVzdDpodW50ZXIy"] {
+        assert!(!stored.contains(secret), "{stored}");
+    }
+}
+
+#[gpui_kit::test]
+fn a_mistyped_server_address_is_stored_without_its_password(cx: &mut TestAppContext) {
+    for address in ["https:///admin:hunter2@127.0.0.1:1", "https:/admin:hunter2@127.0.0.1:1"] {
+        let app = TestApp::start(cx);
+        let document = app.open_text(SPEC, cx);
+        document.update(cx, |document, cx| document.use_custom_server(address, cx));
+        let session = open_cat(&document, cx);
+        document.update(cx, |document, cx| document.send(&get_cat(), cx));
+        wait_for_answer(&session, cx);
+        session.update(cx, |session, cx| session.edit_draft(type_values, cx));
+        document.update(cx, |document, cx| document.save_drafts_soon(cx));
+        wait(SAVE_DELAY, cx);
+        let stored = app.stored_text();
+        assert!(stored.contains("127.0.0.1:1"), "{stored}");
+        assert!(!stored.contains("hunter2"), "{stored}");
+    }
 }

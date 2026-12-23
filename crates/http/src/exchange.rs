@@ -30,7 +30,7 @@ pub(crate) async fn exchange(client: &Client, request: HttpRequest) -> Result<Ht
     for _ in 0..=MAX_REDIRECTS {
         let response = send_hop(client, &hop).await?;
         let next = match request.options.follow_redirects {
-            true => redirect_location(&response, &hop.url)?,
+            true => redirect_location(&response, &hop.url),
             false => None,
         };
         match next {

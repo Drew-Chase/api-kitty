@@ -7,7 +7,7 @@ publish.workspace = true
 autotests = false
 
 [dependencies]
-async-compression = { version = "0.4", features = ["tokio", "gzip", "brotli", "zlib"] }
+async-compression = { version = "0.4", features = ["tokio", "gzip", "brotli", "deflate", "zlib"] }
 base64.workspace = true
 bytes.workspace = true
 futures.workspace = true

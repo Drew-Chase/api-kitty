@@ -24,6 +24,8 @@ pub enum ExampleError {
     OperationGone,
     #[error("An example called \"{0}\" already exists. Choose another name.")]
     NameTaken(String),
+    #[error("The spec's \"examples\" for this response isn't a map of named examples. Correct it, then save again.")]
+    UnreadableExamples,
     #[error("Give the example a name.")]
     NoName,
     #[error(transparent)]
@@ -80,10 +82,14 @@ fn example_body(answer: &Answer, content_type: &str) -> Result<(Value, bool), Ex
         return Err(ExampleError::Truncated);
     }
     let text = std::str::from_utf8(&response.body).map_err(|_| ExampleError::NotText)?;
-    let parsed = is_json(content_type).then(|| serde_json::from_str(text).ok()).flatten();
-    let mut body = parsed.unwrap_or_else(|| Value::String(text.to_owned()));
-    let hid_secrets = answer.redactor.hide_in_value(&mut body);
-    Ok((body, hid_secrets))
+    let parsed: Option<Value> = is_json(content_type).then(|| serde_json::from_str(text).ok()).flatten();
+    if let Some(mut body) = parsed {
+        let hid_secrets = answer.redactor.hide_in_value(&mut body);
+        return Ok((body, hid_secrets));
+    }
+    let shown = answer.redactor.hide_in_text(text);
+    let hid_secrets = shown != text;
+    Ok((Value::String(shown), hid_secrets))
 }
 
 fn described_response(operation: &Operation, status: u16) -> Option<&Response> {
@@ -108,9 +114,6 @@ fn add_to_response(
         let media = response.pointer.child("content").child(content_type);
         return add_named(spec, &media, Map::new(), name, entry);
     };
-    if media.examples.iter().any(|(known, _)| known == name) && !has_single_example(spec, media) {
-        return Err(ExampleError::NameTaken(name.to_owned()));
-    }
     let written = spec.get(&media.pointer).and_then(Value::as_object).cloned();
     add_named(spec, &media.pointer, written.unwrap_or_default(), name, entry)
 }
@@ -124,10 +127,6 @@ fn described_content<'a>(response: &'a Response, content_type: &str) -> Option<&
     })
 }
 
-fn has_single_example(spec: &Document, media: &MediaType) -> bool {
-    spec.get(&media.pointer.child("example")).is_some()
-}
-
 fn add_named(
     spec: &mut Document,
     media: &Pointer,
@@ -136,19 +135,37 @@ fn add_named(
     entry: Value,
 ) -> Result<Pointer, ExampleError> {
     let pointer = media.child("examples").child(name);
+    let mut examples = match written.get("examples") {
+        None | Some(Value::Null) => Map::new(),
+        Some(Value::Object(examples)) => examples.clone(),
+        Some(_) => return Err(ExampleError::UnreadableExamples),
+    };
+    if examples.contains_key(name) {
+        return Err(ExampleError::NameTaken(name.to_owned()));
+    }
     let Some(single) = written.shift_remove("example") else {
         spec.set(&pointer, entry)?;
         return Ok(pointer);
     };
-    if name == EARLIER_EXAMPLE {
+    let earlier = unused_name(&examples);
+    if name == earlier {
         return Err(ExampleError::NameTaken(name.to_owned()));
     }
-    let mut examples = Map::new();
-    examples.insert(EARLIER_EXAMPLE.to_owned(), json!({ "value": single }));
+    examples.insert(earlier, json!({ "value": single }));
     examples.insert(name.to_owned(), entry);
     written.insert("examples".to_owned(), Value::Object(examples));
     spec.set(media, Value::Object(written))?;
     Ok(pointer)
+}
+
+fn unused_name(examples: &Map<String, Value>) -> String {
+    let mut name = EARLIER_EXAMPLE.to_owned();
+    let mut number = 1;
+    while examples.contains_key(&name) {
+        number += 1;
+        name = format!("{EARLIER_EXAMPLE} {number}");
+    }
+    name
 }
 
 fn add_response(

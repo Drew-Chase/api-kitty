@@ -1,5 +1,7 @@
 use std::collections::HashMap;
 
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use kitten_http::{Auth, Secret};
 use kitten_spec::{Operation, ParameterLocation, SecurityKind, SecurityScheme};
 
@@ -80,6 +82,33 @@ pub(crate) fn auth_entries(
             auth_entry(&scheme.kind, secret)
         })
         .collect()
+}
+
+pub(crate) fn secret_values(credentials: &HashMap<CredentialSlot, Secret>) -> Vec<Secret> {
+    let filled = credentials.iter().filter(|(_, secret)| !secret.is_empty());
+    filled
+        .flat_map(|(slot, secret)| {
+            let partner = |field| {
+                let slot = CredentialSlot { field, ..slot.clone() };
+                credentials.get(&slot).cloned().unwrap_or_default()
+            };
+            match slot.field {
+                CredentialField::Token | CredentialField::Key => vec![secret.clone()],
+                CredentialField::Password => {
+                    let login = encoded_login(&partner(CredentialField::Username), secret);
+                    vec![secret.clone(), login]
+                }
+                CredentialField::Username if partner(CredentialField::Password).is_empty() => {
+                    vec![secret.clone(), encoded_login(secret, &Secret::default())]
+                }
+                CredentialField::Username => Vec::new(),
+            }
+        })
+        .collect()
+}
+
+pub(super) fn encoded_login(username: &Secret, password: &Secret) -> Secret {
+    Secret::new(STANDARD.encode(format!("{}:{}", username.expose(), password.expose())))
 }
 
 fn auth_entry(kind: &SecurityKind, secret: impl Fn(CredentialField) -> Option<Secret>) -> Option<Auth> {

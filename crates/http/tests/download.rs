@@ -1,4 +1,4 @@
-use async_compression::tokio::bufread::{BrotliEncoder, GzipEncoder, ZlibEncoder};
+use async_compression::tokio::bufread::{BrotliEncoder, DeflateEncoder, GzipEncoder, ZlibEncoder};
 use futures::executor::block_on;
 use tokio::io::{AsyncRead, AsyncReadExt};
 
@@ -87,4 +87,23 @@ fn a_body_cut_off_by_the_server_is_an_error() {
     let response = b"HTTP/1.1 200 OK\r\nContent-Length: 50\r\n\r\nshort".to_vec();
 
     assert!(matches!(fetch(response, 100), Err(HttpError::Other(_))));
+}
+
+#[test]
+fn deflate_without_its_wrapper_is_decoded() {
+    let text: &[u8] = b"hello hello hello";
+    let raw = encoded(DeflateEncoder::new(text));
+    let stacked = encoded(GzipEncoder::new(raw.as_slice()));
+    for (names, body) in [("deflate", raw), ("deflate, gzip", stacked)] {
+        let response = fetch(reply(&format!("Content-Encoding: {names}\r\n"), &body), 1024).unwrap();
+
+        assert_eq!(&response.body[..], text, "{names}");
+    }
+}
+
+#[test]
+fn a_damaged_deflate_body_is_an_error() {
+    let error = fetch(reply("Content-Encoding: deflate\r\n", b"not deflate"), 10).unwrap_err();
+
+    assert!(error.to_string().contains("could not be decoded"), "{error}");
 }

@@ -266,7 +266,14 @@ On macOS, Ctrl is Cmd except in Shift+Esc. A view that handles an action with `.
 - **Stored drafts and history have no secrets.** Known secret values are replaced everywhere. Values with names such as
   `password`, `token` or `cookie` are blanked too, and so is a body that isn't JSON but may hold one. A secret typed in
   a field with an ordinary name can't be recognized.
-- **"Save as example" hides known secrets** that the server echoed back. `SavedExample::hid_secrets` tells the user.
+- **Short secrets are only hidden where they stand alone.** A password such as `test` would otherwise cut pieces out of
+  `latest`. This applies below 4 characters, and below 8 when it is only letters or only digits. Quotes, punctuation and
+  escapes such as `%20` or `\n` all count as an edge.
+- **A Basic user name isn't a secret when it has a password.** Without one it is, because some APIs take their key as the
+  user name. The encoded `user:password` is always hidden.
+- **"Save as example" hides known secrets** that the server echoed back, in names and numbers too, and every value with
+  a name such as `token`, because a login response holds one the app has never seen. A body that isn't JSON but may hold
+  one is hidden as a whole. `SavedExample::hid_secrets` tells the user.
 - **The request drafts have no `Debug`**, so they can't end up in a log.
 - **A spec without a file keeps its local data in memory.** Saving it moves the data to the new file's name. "Save as"
   copies it, except for credentials that were not loaded yet, which have to be typed again.

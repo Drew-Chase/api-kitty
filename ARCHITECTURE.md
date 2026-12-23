@@ -139,7 +139,7 @@ pub fn validate(root: &Value, schema: &Value, instance: &Value, dialect: Dialect
 pub fn example(root: &Value, schema: &Value, dialect: Dialect) -> Value;
 pub fn request_example(root: &Value, schema: &Value, dialect: Dialect) -> Value;
 pub fn type_label(root: &Value, schema: &Value) -> String;
-pub struct ReceivedResponse<'a> { pub status: u16, pub headers: &'a [(String, String)], pub body: &'a [u8] }
+pub struct ReceivedResponse<'a> { pub method: &'a str, pub status: u16, pub headers: &'a [(String, String)], pub body: &'a [u8] }
 pub enum CheckOutcome { Passed, Failed, Skipped }
 pub struct Check { pub title: String, pub outcome: CheckOutcome, pub details: Vec<String> }
 pub struct ResponseReport { pub described: bool, pub checks: Vec<Check> }
@@ -169,6 +169,7 @@ impl CancelHandle { pub fn cancel(&self); }
 pub enum HttpError { InvalidUrl(..), InvalidMethod(..), InvalidHeaderName(..), InvalidHeaderValue(..), MissingPathValues(Vec<String>), File { .. }, Cancelled, TimedOut(..), NoConnection(..), Tls(..), Other(..) }
 pub fn fill_path(template: &str, values: &[(String, String)]) -> Result<String, HttpError>;
 pub fn to_curl(request: &HttpRequest) -> String;
+pub fn is_credential_name(name: &str) -> bool;
 ```
 
 `PendingRequest` can be awaited from any executor. `Secret` prints as `[hidden]`, and `to_curl` leaves placeholders in place of secrets. Build requests with `HttpRequest::new` and `RequestOptions::default()`.

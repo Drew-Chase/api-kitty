@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use kitten_http::{Auth, Secret};
 use kitten_spec::{Method, SecurityScheme};
 
-use super::{CredentialField, CredentialSlot, auth_entries, credential_slots, required_schemes};
+use super::{CredentialField, CredentialSlot, auth_entries, credential_slots, required_schemes, secret_values};
 use crate::support::{SPEC, operation, spec};
 
 const SERVER: &str = "http://localhost:1";
@@ -68,4 +68,22 @@ fn an_operation_names_the_schemes_it_needs() {
         .collect();
     assert_eq!(names, ["cafeToken"]);
     assert!(required_schemes(&operation(&spec, Method::Get, "/cats/{catId}"), &schemes, 0).is_empty());
+}
+
+#[test]
+fn a_user_name_is_only_kept_secret_without_a_password() {
+    let values = |username: &str, password: &str| {
+        let secrets = HashMap::from([
+            (slot("cafeLogin", CredentialField::Username), Secret::new(username)),
+            (slot("cafeLogin", CredentialField::Password), Secret::new(password)),
+        ]);
+        let values = secret_values(&secrets).into_iter();
+        let mut values: Vec<_> = values.map(|secret| secret.expose().to_owned()).collect();
+        values.sort();
+        values
+    };
+    assert_eq!(values("robin", "hunter2"), ["cm9iaW46aHVudGVyMg==", "hunter2"]);
+    assert_eq!(values("sk-1", ""), ["c2stMTo=", "sk-1"]);
+    assert_eq!(values("", "hunter2"), ["Omh1bnRlcjI=", "hunter2"]);
+    assert!(values("", "").is_empty());
 }

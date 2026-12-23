@@ -9,6 +9,7 @@ use crate::dialect::Dialect;
 use crate::refs;
 
 pub struct ReceivedResponse<'a> {
+    pub method: &'a str,
     pub status: u16,
     pub headers: &'a [(String, String)],
     pub body: &'a [u8],
@@ -104,6 +105,17 @@ fn check_content(root: &Value, response: &Value, received: &ReceivedResponse, di
             .collect();
     };
     let content_type = received.header("content-type");
+    if received.method.eq_ignore_ascii_case("HEAD") {
+        let mut checks = vec![Check::new(
+            "A HEAD response has no body to check",
+            CheckOutcome::Skipped,
+        )];
+        if content_type.is_some() {
+            let matched = content_type::find(content, content_type).is_some();
+            checks.push(content_type::check(content, matched, content_type));
+        }
+        return checks;
+    }
     let media = content_type::find(content, content_type);
     let body = body::check(root, media, received.body, content_type, dialect);
     vec![body, content_type::check(content, media.is_some(), content_type)]

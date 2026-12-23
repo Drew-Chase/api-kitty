@@ -1,43 +1,52 @@
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD;
+pub(crate) use kitten_http::is_credential_name as is_sensitive_name;
 use kitten_http::{Auth, Secret, fill_path};
 use kitten_spec::{Document, Operation};
-use serde_json::Value;
+use serde_json::{Map, Value};
+use url::Url;
 
+use super::auth::encoded_login;
 use super::build::shown_path;
 use super::{BodyDraft, FieldDraft, FormFieldDraft, FormValue, ParameterDraft, RequestDraft};
 
 pub(super) const HIDDEN: &str = "hidden";
-const NAME_HINTS: [&str; 13] = [
-    "authorization",
-    "authentication",
-    "xauth",
-    "cookie",
-    "token",
-    "secret",
-    "session",
-    "apikey",
-    "accesskey",
-    "subscriptionkey",
-    "password",
-    "passwd",
-    "credential",
-];
-
-pub(crate) fn is_sensitive_name(name: &str) -> bool {
-    let letters = name.chars().filter(|character| character.is_alphanumeric());
-    let plain = letters.collect::<String>().to_ascii_lowercase();
-    NAME_HINTS.iter().any(|hint| plain.contains(hint))
-}
+const SLASHES: [char; 2] = ['/', '\\'];
+const DISTINCTIVE_LENGTH: usize = 4;
+const DISTINCTIVE_WORD_LENGTH: usize = 8;
 
 pub(crate) fn without_credentials(url: &str) -> String {
-    let Some((scheme, rest)) = url.split_once("://") else {
-        return url.to_owned();
+    let shown = without_user_info(url);
+    match Url::parse(&shown) {
+        Ok(mut parsed) if !parsed.username().is_empty() || parsed.password().is_some() => {
+            let _ = parsed.set_username("");
+            let _ = parsed.set_password(None);
+            parsed.to_string()
+        }
+        _ => shown,
+    }
+}
+
+fn without_user_info(url: &str) -> String {
+    let after_scheme = url
+        .find(':')
+        .filter(|colon| url[colon + 1..].starts_with(SLASHES))
+        .map_or(0, |colon| colon + 1);
+    let start = url.len() - url[after_scheme..].trim_start_matches(SLASHES).len();
+    let (before, rest) = url.split_at(start);
+    let authority = rest.split(['/', '\\', '?', '#']).next().unwrap_or_default();
+    let at = match authority.rfind('@') {
+        None if has_part_of_a_password(authority) => rest.rfind('@'),
+        found => found,
     };
-    let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
-    let (authority, tail) = rest.split_at(end);
-    let host = authority.rsplit('@').next().unwrap_or_default();
-    format!("{scheme}://{host}{tail}")
+    match at {
+        Some(at) => format!("{before}{}", &rest[at + 1..]),
+        None => url.to_owned(),
+    }
+}
+
+fn has_part_of_a_password(authority: &str) -> bool {
+    let after_colon = authority.rsplit_once(':').map(|(_, after)| after).unwrap_or_default();
+    let is_port = after_colon.chars().all(|character| character.is_ascii_digit());
+    !is_port && !authority.starts_with('[') && !authority.contains('{')
 }
 
 #[derive(Clone, Default)]
@@ -75,14 +84,30 @@ impl Redactor {
     pub(super) fn replace(&self, text: &str, replacement: &str) -> String {
         let mut shown = text.to_owned();
         for form in &self.forms {
-            if shown.contains(form) {
-                shown = shown.replace(form, replacement);
+            if !shown.contains(form) {
+                continue;
             }
+            shown = match is_distinctive(form) {
+                true => shown.replace(form, replacement),
+                false => replace_standalone(&shown, form, replacement),
+            };
         }
         shown
     }
 
+    pub fn hide_in_text(&self, text: &str) -> String {
+        match is_sensitive_name(text) {
+            true => HIDDEN.to_owned(),
+            false => self.hide(text),
+        }
+    }
+
     pub fn hide_in_value(&self, value: &mut Value) -> bool {
+        let named = replace_sensitive_entries(value, HIDDEN);
+        self.hide_known(value) | named
+    }
+
+    fn hide_known(&self, value: &mut Value) -> bool {
         match value {
             Value::String(text) => {
                 let shown = self.hide(text);
@@ -91,15 +116,35 @@ impl Redactor {
                 changed
             }
             Value::Array(items) => {
-                let hidden = items.iter_mut().map(|item| self.hide_in_value(item));
+                let hidden = items.iter_mut().map(|item| self.hide_known(item));
                 hidden.fold(false, |any, changed| any | changed)
             }
             Value::Object(entries) => {
-                let hidden = entries.iter_mut().map(|(_, entry)| self.hide_in_value(entry));
-                hidden.fold(false, |any, changed| any | changed)
+                let hidden = entries.iter_mut().map(|(_, entry)| self.hide_known(entry));
+                let changed = hidden.fold(false, |any, changed| any | changed);
+                self.hide_in_keys(entries) | changed
             }
-            _ => false,
+            Value::Number(number) => {
+                let written = number.to_string();
+                let changed = self.hide(&written) != written;
+                if changed {
+                    *value = Value::String(HIDDEN.to_owned());
+                }
+                changed
+            }
+            Value::Null | Value::Bool(_) => false,
         }
+    }
+
+    fn hide_in_keys(&self, entries: &mut Map<String, Value>) -> bool {
+        if entries.keys().all(|key| self.hide(key) == *key) {
+            return false;
+        }
+        for (key, entry) in std::mem::take(entries) {
+            let key = unused_key(entries, self.hide(&key));
+            entries.insert(key, entry);
+        }
+        true
     }
 
     pub fn path(&self, spec: &Document, operation: &Operation, draft: &RequestDraft) -> String {
@@ -201,7 +246,7 @@ impl Cleaner<'_> {
             self.hides_values = true;
             return String::new();
         };
-        if !blank_sensitive_entries(&mut value) {
+        if !replace_sensitive_entries(&mut value, "") {
             return text;
         }
         self.hides_values = true;
@@ -209,40 +254,90 @@ impl Cleaner<'_> {
     }
 }
 
+fn unused_key(entries: &Map<String, Value>, wanted: String) -> String {
+    let mut key = wanted.clone();
+    let mut number = 1;
+    while entries.contains_key(&key) {
+        number += 1;
+        key = format!("{wanted} {number}");
+    }
+    key
+}
+
+fn is_distinctive(form: &str) -> bool {
+    let is_word = form.bytes().all(|byte| byte.is_ascii_alphabetic());
+    let is_number = form.bytes().all(|byte| byte.is_ascii_digit());
+    let needed = match is_word || is_number {
+        true => DISTINCTIVE_WORD_LENGTH,
+        false => DISTINCTIVE_LENGTH,
+    };
+    form.chars().count() >= needed
+}
+
+fn replace_standalone(text: &str, form: &str, replacement: &str) -> String {
+    let mut shown = String::with_capacity(text.len());
+    let mut copied = 0;
+    for (start, _) in text.match_indices(form) {
+        let end = start + form.len();
+        let goes_on = text.as_bytes().get(end).is_some_and(u8::is_ascii_alphanumeric);
+        if goes_on || ends_inside_a_word(&text.as_bytes()[..start]) {
+            continue;
+        }
+        shown.push_str(&text[copied..start]);
+        shown.push_str(replacement);
+        copied = end;
+    }
+    shown.push_str(&text[copied..]);
+    shown
+}
+
+fn ends_inside_a_word(before: &[u8]) -> bool {
+    let ends_with_escape = match before {
+        [.., b'\\', _] => true,
+        [.., b'%', high, low] => is_hex(&[*high, *low]),
+        [.., b'\\', b'u', first, second, third, fourth] => is_hex(&[*first, *second, *third, *fourth]),
+        _ => false,
+    };
+    before.last().is_some_and(u8::is_ascii_alphanumeric) && !ends_with_escape
+}
+
+fn is_hex(digits: &[u8]) -> bool {
+    digits.iter().all(u8::is_ascii_hexdigit)
+}
+
 fn is_secret(parameter: &ParameterDraft) -> bool {
     parameter.sensitive || is_sensitive_name(&parameter.name)
 }
 
-fn blank_sensitive_entries(value: &mut Value) -> bool {
-    let mut blanked = false;
+fn replace_sensitive_entries(value: &mut Value, replacement: &str) -> bool {
+    let mut replaced = false;
     match value {
         Value::Array(items) => {
             for item in items {
-                blanked |= blank_sensitive_entries(item);
+                replaced |= replace_sensitive_entries(item, replacement);
             }
         }
         Value::Object(entries) => {
             for (name, entry) in entries.iter_mut() {
-                if is_sensitive_name(name) && !entry.is_null() {
-                    *entry = Value::String(String::new());
-                    blanked = true;
-                } else {
-                    blanked |= blank_sensitive_entries(entry);
+                if !is_sensitive_name(name) {
+                    replaced |= replace_sensitive_entries(entry, replacement);
+                } else if !entry.is_null() && *entry != "" && entry != replacement {
+                    *entry = Value::String(replacement.to_owned());
+                    replaced = true;
                 }
             }
         }
         _ => {}
     }
-    blanked
+    replaced
 }
 
 fn auth_forms(auth: &Auth) -> Vec<String> {
     match auth {
         Auth::Basic { username, password } => {
-            let pair = STANDARD.encode(format!("{}:{}", username.expose(), password.expose()));
-            let mut forms = written_forms(password.expose());
-            forms.extend(written_forms(username.expose()));
-            forms.push(pair);
+            let mut forms = written_forms(encoded_login(username, password).expose());
+            let secret = if password.is_empty() { username } else { password };
+            forms.extend(written_forms(secret.expose()));
             forms
         }
         Auth::Bearer(value) | Auth::Header { value, .. } | Auth::Query { value, .. } | Auth::Cookie { value, .. } => {
@@ -255,7 +350,8 @@ fn written_forms(secret: &str) -> Vec<String> {
     let form_encoded = url::form_urlencoded::byte_serialize(secret.as_bytes()).collect();
     let path_encoded = fill_path("{value}", &[("value".to_owned(), secret.to_owned())]).unwrap_or_default();
     let json = serde_json::to_string(secret).unwrap_or_default();
-    let json = json.trim_matches('"').to_owned();
+    let json = json.strip_prefix('"').and_then(|json| json.strip_suffix('"'));
+    let json = json.unwrap_or_default().to_owned();
     vec![secret.to_owned(), form_encoded, path_encoded, json]
 }
 

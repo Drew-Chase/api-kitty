@@ -133,3 +133,16 @@ fn sending_right_away_uses_the_newest_spec(cx: &mut TestAppContext) {
     wait_until(cx, |cx| session.read_with(cx, |session, _| session.answer().is_some()));
     assert!(server.requests.recv().unwrap().starts_with("GET /cats/cat_mochi "));
 }
+
+#[gpui_kit::test]
+fn a_redirect_to_another_app_is_shown_and_recorded(cx: &mut TestAppContext) {
+    let server = MockServer::start(vec![Reply::Redirect("myapp://callback?code=1")]);
+    let app = TestApp::start(cx);
+    let document = open(&app, &server.url, cx);
+    let session = send(&document, &get_cat(), cx);
+    wait_for_answer(&session, cx);
+    cx.run_until_parked();
+    let status = session.read_with(cx, |session, _| session.answer().map(|answer| answer.response.status));
+    assert_eq!(status, Some(302));
+    document.read_with(cx, |document, _| assert_eq!(document.history()[0].status, Some(302)));
+}
