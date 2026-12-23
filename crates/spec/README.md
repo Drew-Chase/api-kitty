@@ -8,7 +8,7 @@ The document model. The text is the source of truth, and every edit is a text ed
 2. `edit` turns the wanted change into the smallest set of replacements in the text.
 3. The new text is read again and its value compared with the wanted value. If they differ, one more careful attempt is made (no literal blocks, final line break kept). If that differs too, the document stays as it was and `SpecError::UnsafeEdit` is returned.
 
-Setting an object or a list compares it with the current one and only touches what differs. Reordering keys rewrites that object, which loses the comments inside it.
+Setting an object or a list compares it with the current one and only touches what differs. The differences are written together and checked once. When they get in each other's way, that attempt is dropped and they are written and checked one at a time. Reordering keys rewrites that object, which loses the comments inside it.
 
 ## Choices worth knowing
 

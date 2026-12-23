@@ -127,7 +127,7 @@ fn item_changes(at: &Pointer, old: &Value, new: &Value) -> Vec<Change> {
     }
 }
 
-fn is_identical(left: &Value, right: &Value) -> bool {
+pub(super) fn is_identical(left: &Value, right: &Value) -> bool {
     match (left, right) {
         (Value::Object(left), Value::Object(right)) => {
             left.len() == right.len()

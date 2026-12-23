@@ -3,6 +3,7 @@ mod carry;
 mod change;
 mod flow;
 mod locate;
+mod order;
 mod plan;
 mod quoting;
 mod render;
@@ -19,6 +20,7 @@ use crate::{
     syntax::{self, Child, Collection, Kind, Layout, Node, Parsed, Shape},
 };
 use locate::{Missing, Place, locate};
+use order::Orders;
 use splice::Splice;
 use style::Style;
 
@@ -34,6 +36,34 @@ impl Draft {
     }
 
     pub fn apply_all(&mut self, changes: Vec<Change>) -> Result<(), SpecError> {
+        if changes.len() > 1 && self.apply_at_once(&changes) {
+            return Ok(());
+        }
+        self.apply_in_turn(changes)
+    }
+
+    fn apply_at_once(&mut self, changes: &[Change]) -> bool {
+        let mut expected = self.parsed.value.clone();
+        if changes
+            .iter()
+            .any(|change| change.apply_to_value(&mut expected).is_err())
+        {
+            return false;
+        }
+        let style = Style::detect(&self.text, self.format, &self.parsed.root);
+        let candidate = self.candidate(changes, Sharing::Refuse, &style, &expected);
+        let Ok(Some((text, parsed))) = candidate else {
+            return false;
+        };
+        if !plan::is_identical(&parsed.value, &expected) {
+            return false;
+        }
+        self.text = text;
+        self.parsed = parsed;
+        true
+    }
+
+    fn apply_in_turn(&mut self, changes: Vec<Change>) -> Result<(), SpecError> {
         let (independent, ordered): (Vec<_>, Vec<_>) = changes.into_iter().partition(Change::is_replacement);
         if !independent.is_empty() {
             self.apply_together(&independent, Sharing::Refuse)?;
@@ -80,9 +110,13 @@ impl Draft {
             style,
             sharing,
         };
+        let mut orders = Orders::default();
         let mut splices = Vec::new();
         for change in changes {
-            splices.extend(editor.splices(change)?);
+            splices.extend(editor.splices(change, &mut orders)?);
+        }
+        if changes.len() > 1 {
+            block::close_gaps(&self.text, &mut splices);
         }
         let Some(text) = splice::apply(&self.text, splices) else {
             return Ok(None);
@@ -108,34 +142,34 @@ struct Editor<'a> {
 }
 
 impl Editor<'_> {
-    fn splices(&self, change: &Change) -> Result<Vec<Splice>, SpecError> {
+    fn splices(&self, change: &Change, orders: &mut Orders) -> Result<Vec<Splice>, SpecError> {
         match change {
-            Change::Replace { at, value } => self.replace(at, value),
+            Change::Replace { at, value } => self.replace(at, value, orders),
             Change::Insert {
                 parent,
                 index,
                 key,
                 value,
-            } => self.insert(parent, *index, key.as_deref(), value),
-            Change::Remove { at } => self.remove(at),
+            } => self.insert(parent, *index, key.as_deref(), value, orders),
+            Change::Remove { at } => self.remove(at, orders),
             Change::Rename { at, key } => self.rename(at, key),
-            Change::Copy { from, parent, keys } => self.copy(from, parent, keys),
+            Change::Copy { from, parent, keys } => self.copy(from, parent, keys, orders),
         }
     }
 
-    fn replace(&self, at: &Pointer, value: &Value) -> Result<Vec<Splice>, SpecError> {
+    fn replace(&self, at: &Pointer, value: &Value, orders: &mut Orders) -> Result<Vec<Splice>, SpecError> {
         match locate(self.parsed, at) {
             Ok(place) if self.may_edit(&place, true) => Ok(self.replace_node(&place, value)),
             Ok(_) => Err(SpecError::Shared(at.clone())),
             Err(_) if self.sharing == Sharing::Allow => Ok(Vec::new()),
-            Err(Missing::Merged) => self.override_merged(at, value),
+            Err(Missing::Merged) => self.override_merged(at, value, orders),
             Err(missing) => Err(missing.into_error(at)),
         }
     }
 
-    fn override_merged(&self, at: &Pointer, value: &Value) -> Result<Vec<Splice>, SpecError> {
+    fn override_merged(&self, at: &Pointer, value: &Value, orders: &mut Orders) -> Result<Vec<Splice>, SpecError> {
         let parent = at.parent().unwrap_or_default();
-        self.insert(&parent, usize::MAX, at.last(), value)
+        self.insert(&parent, usize::MAX, at.last(), value, orders)
     }
 
     fn insert(
@@ -144,6 +178,7 @@ impl Editor<'_> {
         index: usize,
         key: Option<&str>,
         value: &Value,
+        orders: &mut Orders,
     ) -> Result<Vec<Splice>, SpecError> {
         let place = self.editable(parent, true)?;
         if matches!(place.node.kind, Kind::Alias(_)) {
@@ -153,15 +188,16 @@ impl Editor<'_> {
         let Some(collection) = populated else {
             return Ok(self.replace_node(&place, &container_of(key, value)));
         };
-        let index = index.min(collection.children.len());
+        let spot = orders.of(parent, collection).insert(index);
+        let spot = spot.ok_or_else(|| SpecError::UnsafeEdit(parent.clone()))?;
         match collection.layout {
-            Layout::Block => Ok(block::insert(self.text, self.style, collection, index, key, value)),
-            Layout::Flow => Ok(flow::insert(self.text, self.style, collection, index, key, value)),
+            Layout::Block => Ok(block::insert(self.text, self.style, collection, spot, key, value)),
+            Layout::Flow => Ok(flow::insert(self.text, self.style, collection, spot, key, value)),
             Layout::UnbracedPair => Err(SpecError::UnsafeEdit(parent.clone())),
         }
     }
 
-    fn remove(&self, at: &Pointer) -> Result<Vec<Splice>, SpecError> {
+    fn remove(&self, at: &Pointer, orders: &mut Orders) -> Result<Vec<Splice>, SpecError> {
         let place = self.editable(at, false)?;
         let (Some((collection, index)), Some(parent)) = (place.owner, at.parent()) else {
             return Err(SpecError::UnsafeEdit(at.clone()));
@@ -169,6 +205,7 @@ impl Editor<'_> {
         if collection.children.len() == 1 {
             return Ok(self.replace_node(&self.editable(&parent, true)?, &empty(collection.shape)));
         }
+        orders.of(&parent, collection).remove(index);
         let keeps_leading_comments = parent.segments().is_empty() && index == 0;
         match collection.layout {
             Layout::Block => Ok(block::remove(
@@ -192,7 +229,13 @@ impl Editor<'_> {
         Ok(vec![Splice::replace(key.start..key.end, written)])
     }
 
-    fn copy(&self, from: &Pointer, parent: &Pointer, keys: &[String]) -> Result<Vec<Splice>, SpecError> {
+    fn copy(
+        &self,
+        from: &Pointer,
+        parent: &Pointer,
+        keys: &[String],
+        orders: &mut Orders,
+    ) -> Result<Vec<Splice>, SpecError> {
         let source = self.editable(from, false)?;
         let target = self.editable(parent, true)?;
         let carried = carry::copy(self.text, self.style, &source, target.node, keys);
@@ -203,7 +246,7 @@ impl Editor<'_> {
         let (first, rest) = keys
             .split_first()
             .ok_or_else(|| SpecError::UnsafeEdit(parent.clone()))?;
-        self.insert(parent, usize::MAX, Some(first), &plan::nest(rest, value))
+        self.insert(parent, usize::MAX, Some(first), &plan::nest(rest, value), orders)
     }
 
     fn replace_node(&self, place: &Place, value: &Value) -> Vec<Splice> {

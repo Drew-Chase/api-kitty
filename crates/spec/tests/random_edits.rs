@@ -196,3 +196,28 @@ fn random_edits_do_what_was_asked_in_unusual_yaml() {
     (1..=200).for_each(|seed| run(&windows, Format::Yaml, seed, 12));
     (1..=200).for_each(|seed| run("", Format::Yaml, seed, 12));
 }
+
+pub(crate) fn random_set(random: &mut Random, root: &Value) -> Option<(Pointer, Value)> {
+    let at = random_pointer(random, root);
+    let mut changed = at.lookup(root)?.clone();
+    match &mut changed {
+        Value::Object(entries) => {
+            entries.retain(|_, _| random.below(4) > 0);
+            for _ in 0..random.below(5) {
+                let index = random.below(entries.len() + 1);
+                let key = format!("new{}", random.below(1_000));
+                if !entries.contains_key(&key) {
+                    entries.shift_insert(index, key, random_value(random, 2));
+                }
+            }
+        }
+        Value::Array(items) => {
+            items.retain(|_| random.below(4) > 0);
+            for _ in 0..random.below(5) {
+                items.insert(random.below(items.len() + 1), random_value(random, 2));
+            }
+        }
+        _ => return None,
+    }
+    Some((at, changed))
+}

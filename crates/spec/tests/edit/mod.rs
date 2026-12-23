@@ -1,6 +1,12 @@
 use serde_json::{Value, json};
 
-use crate::{Document, Format, SpecError, whisker_cafe::at};
+use super::{Change, Draft, changes_to_set};
+use crate::{
+    Document, Format, Pointer, SpecError,
+    random_edits::{COMPACT, Random, random_set},
+    syntax,
+    whisker_cafe::{JSON, YAML, at},
+};
 
 fn after(text: &str, edit: impl FnOnce(&mut Document) -> Result<(), SpecError>) -> String {
     let format = if text.starts_with('{') {
@@ -165,4 +171,86 @@ fn shared_values_are_not_changed_by_accident() {
 #[test]
 fn a_new_order_is_written() {
     assert_eq!(set("a: 1\nb: 2\n", "", json!({ "b": 2, "a": 1 })), "b: 2\na: 1\n");
+}
+
+fn at_key(key: &str) -> Pointer {
+    Pointer::root().child(key)
+}
+
+fn drafts(text: &str, changes: &[Change]) -> (Draft, Draft) {
+    let format = if text.starts_with('{') {
+        Format::Json
+    } else {
+        Format::Yaml
+    };
+    let draft = || Draft::new(text.to_owned(), syntax::parse(text, format).unwrap(), format);
+    let (mut at_once, mut in_turn) = (draft(), draft());
+    let is_applied = at_once.apply_at_once(changes);
+    in_turn.apply_in_turn(changes.to_vec()).unwrap();
+    assert!(is_applied, "{changes:?}\n{text}");
+    (at_once, in_turn)
+}
+
+fn assert_applied_at_once(text: &str, pointer: &str, value: Value) {
+    let parsed = syntax::parse(text, Format::Yaml).unwrap();
+    let changes = changes_to_set(&parsed.value, &at(pointer), value).unwrap();
+    assert!(changes.len() > 1);
+    let (at_once, in_turn) = drafts(text, &changes);
+    assert_eq!(at_once.text, in_turn.text);
+}
+
+#[test]
+fn several_changes_are_written_with_one_check() {
+    let text = "a:\n  # about b\n  b: 1 # one\n\n  c: 2\n  # about d\n  d: 3\n\n  e: 4\n  f: 5\nz: 9\n";
+    for value in [
+        json!({ "b": 1, "c": 2, "d": 3, "e": 4, "f": 5, "g": 6, "h": { "i": 1 }, "j": [1] }),
+        json!({ "b": 1, "f": 5 }),
+        json!({ "b": 1, "e": 4, "f": 5 }),
+        json!({ "d": 3, "x": 1, "y": 2, "f": 5 }),
+        json!({ "b": 7, "x": 1, "c": 8, "y": 2, "f": 5, "z": 1 }),
+        json!({ "x": 0, "y": 0, "c": 2, "d": 3, "e": 4, "f": 5 }),
+    ] {
+        assert_applied_at_once(text, "/a", value.clone());
+        assert_applied_at_once(&text.replace('\n', "\r\n"), "/a", value);
+    }
+    let flow = "a: {b: 1, c: 2, d: 3}\nl: [1, 2, 3, 4]\n{}";
+    let flow = flow.trim_end_matches("{}");
+    assert_applied_at_once(flow, "/a", json!({ "x": 1, "c": 2, "y": 2, "z": 3 }));
+    assert_applied_at_once(flow, "/l", json!([1, 2, 3, 4, 5, 6]));
+    let json = r#"{"a": {"b": 1, "c": 2}, "d": 3}"#;
+    assert_applied_at_once(json, "/a", json!({ "b": 2, "c": 2, "x": 1, "y": 2 }));
+}
+
+#[test]
+fn changes_made_at_once_read_the_same_as_changes_made_in_turn() {
+    let lines = |text: &str| -> Vec<String> {
+        text.trim_end()
+            .lines()
+            .map(|line| line.trim_start().replace('"', "'"))
+            .collect()
+    };
+    let mut random = Random(11);
+    let mut applied = 0;
+    for (text, format) in [(YAML, Format::Yaml), (COMPACT, Format::Yaml), (JSON, Format::Json)] {
+        for _ in 0..500 {
+            let draft = || Draft::new(text.to_owned(), syntax::parse(text, format).unwrap(), format);
+            let (mut at_once, mut in_turn) = (draft(), draft());
+            let Some((at, value)) = random_set(&mut random, &at_once.parsed.value) else {
+                continue;
+            };
+            let changes = changes_to_set(&at_once.parsed.value, &at, value).unwrap();
+            let first_root = at_once.parsed.root.collection().unwrap().children[0]
+                .key_text()
+                .map(at_key);
+            let removes_first =
+                |change: &Change| matches!(change, Change::Remove { at } if Some(at) == first_root.as_ref());
+            if changes.iter().any(removes_first) || !at_once.apply_at_once(&changes) {
+                continue;
+            }
+            applied += 1;
+            in_turn.apply_in_turn(changes.clone()).unwrap();
+            assert_eq!(lines(&at_once.text), lines(&in_turn.text), "{changes:?}");
+        }
+    }
+    assert!(applied > 500, "{applied}");
 }

@@ -1,7 +1,10 @@
+use std::ops::Range;
+
 use serde_json::Value;
 
 use super::{
     Child, Collection, Kind, Node, Shape,
+    order::Spot,
     render::{self, Position, Rendered},
     splice::Splice,
     style::{Notation, Style},
@@ -20,8 +23,8 @@ pub(super) fn replace(source: &str, style: &Style, parent: &Collection, child: &
 }
 
 struct Extent {
-    head: std::ops::Range<usize>,
-    body: std::ops::Range<usize>,
+    head: Range<usize>,
+    body: Range<usize>,
 }
 
 impl Extent {
@@ -120,7 +123,7 @@ pub(super) fn insert(
     source: &str,
     style: &Style,
     parent: &Collection,
-    index: usize,
+    spot: Spot,
     key: Option<&str>,
     value: &Value,
 ) -> Vec<Splice> {
@@ -129,22 +132,21 @@ pub(super) fn insert(
         Some(key) => render::entry_lines(key, value, style, column),
         None => render::item_lines(value, style, column),
     };
-    vec![insert_lines(source, style, parent, index, &lines)]
+    vec![insert_lines(source, style, parent, spot, &lines)]
 }
 
-pub(super) fn insert_lines(source: &str, style: &Style, parent: &Collection, index: usize, lines: &[String]) -> Splice {
-    let first = &parent.children[0];
-    let column = text::column(source, first.start);
-    if index > 0 {
-        let previous_end = owned_end(source, parent.children[index - 1].end(), column);
-        return Splice::insert(previous_end, following_lines(lines, style));
-    }
+pub(super) fn insert_lines(source: &str, style: &Style, parent: &Collection, spot: Spot, lines: &[String]) -> Splice {
+    let column = text::column(source, parent.children[0].start);
+    let next = match spot {
+        Spot::Before(index) => &parent.children[index],
+        Spot::After(index) => {
+            let previous_end = owned_end(source, parent.children[index].end(), column);
+            return Splice::insert(previous_end, following_lines(lines, style));
+        }
+    };
     let written = lines.join(style.newline);
     let indent = " ".repeat(column);
-    Splice::insert(
-        first.start,
-        format!("{}{}{indent}", written.trim_start(), style.newline),
-    )
+    Splice::insert(next.start, format!("{}{}{indent}", written.trim_start(), style.newline))
 }
 
 pub(super) fn remove(
@@ -181,7 +183,7 @@ pub(super) fn first_attached_comment(source: &str, offset: usize, column: usize)
     start
 }
 
-fn whole_lines(source: &str, start: usize, end: usize, may_trim_last_break: bool) -> std::ops::Range<usize> {
+fn whole_lines(source: &str, start: usize, end: usize, may_trim_last_break: bool) -> Range<usize> {
     let Some(mut after) = text::next_line(source, end) else {
         if !may_trim_last_break {
             return start..end;
@@ -191,15 +193,44 @@ fn whole_lines(source: &str, start: usize, end: usize, may_trim_last_break: bool
         let previous_end = without_feed.strip_suffix('\r').unwrap_or(without_feed).len();
         return previous_end..end;
     };
-    let is_blank_line_before = start > 0 && source[text::line_start(source, start - 1)..start].trim().is_empty();
-    while is_blank_line_before && after < source.len() {
-        let next = text::next_line(source, after).unwrap_or(source.len());
-        if !source[after..next].trim().is_empty() {
-            break;
-        }
-        after = next;
+    if follows_blank_line(source, start) {
+        after = skip_blank_lines(source, after);
     }
     start..after
+}
+
+fn follows_blank_line(source: &str, start: usize) -> bool {
+    start > 0 && source[text::line_start(source, start - 1)..start].trim().is_empty()
+}
+
+fn skip_blank_lines(source: &str, mut start: usize) -> usize {
+    while start < source.len() {
+        let next = text::next_line(source, start).unwrap_or(source.len());
+        if !source[start..next].trim().is_empty() {
+            break;
+        }
+        start = next;
+    }
+    start
+}
+
+pub(super) fn close_gaps(source: &str, splices: &mut [Splice]) {
+    let starts_a_line = |offset: usize| text::line_start(source, offset) == offset;
+    splices.sort_by_key(|splice| (splice.range.start, splice.range.end));
+    let mut removed: Option<Range<usize>> = None;
+    for splice in splices {
+        let range = &mut splice.range;
+        let is_whole_lines = splice.text.is_empty() && starts_a_line(range.start) && starts_a_line(range.end);
+        removed = match removed.filter(|removed| is_whole_lines && removed.end == range.start) {
+            Some(removed) => {
+                if follows_blank_line(source, removed.start) {
+                    range.end = skip_blank_lines(source, range.end);
+                }
+                Some(removed.start..range.end)
+            }
+            None => is_whole_lines.then(|| range.clone()),
+        };
+    }
 }
 
 pub(super) fn replace_root(source: &str, style: &Style, root: &Node, value: &Value) -> Vec<Splice> {
