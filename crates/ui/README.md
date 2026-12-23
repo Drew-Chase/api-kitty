@@ -190,7 +190,8 @@ unnumbered rows. Only JSON is highlighted here.
 Select::new("server", "Server", Some(self.server)).options(names).icon(Icon::Globe)
     .width(px(220.)).on_select(cx.listener(|view, index: &usize, _, cx| ..))
 
-MenuButton::title("file", "File").menu(
+MenuBar::new("menus").menu(
+    "File",
     Menu::new()
         .item(MenuItem::new("Open").shortcut("Ctrl+O").on_select(|_, window, cx| ..))
         .separator()
@@ -200,6 +201,8 @@ MenuButton::icon("more", Icon::More, "More").menu(..)
 
 ContextMenu::new("endpoint-menu", |window, cx| Menu::new().item(..)).child(row)
 ```
+
+While one menu of a `MenuBar` is open, moving the mouse over another title opens that one instead.
 
 An item without `on_select` is shown as disabled. The context menu opens with the right mouse button, the menu
 key or Shift+F10.

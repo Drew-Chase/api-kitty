@@ -80,8 +80,11 @@ impl Gallery {
             .gap(px(12.))
             .child(logo())
             .child(subheading("kitten").size(20.))
-            .child(MenuButton::title("file", "File").menu(file_menu()))
-            .child(MenuButton::title("edit", "Edit").menu(Menu::new().item(MenuItem::new("Undo").shortcut("Ctrl+Z"))))
+            .child(
+                MenuBar::new("menus")
+                    .menu("File", file_menu())
+                    .menu("Edit", Menu::new().item(MenuItem::new("Undo").shortcut("Ctrl+Z"))),
+            )
             .child(spacer())
             .child(
                 Switch::new("motion", theme.reduce_motion)

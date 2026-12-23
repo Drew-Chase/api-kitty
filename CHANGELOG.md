@@ -14,6 +14,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 ### Changed
 
 - The window is 1280 by 720 the first time it opens, and can be made as narrow as 800 pixels instead of 960.
+- While a menu in the menu bar is open, moving the mouse over another one opens it.
 
 ## [0.2.0] - 2026-12-22
 

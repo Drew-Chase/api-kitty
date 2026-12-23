@@ -167,6 +167,42 @@ fn the_rail_names_a_button_at_once_beside_it(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn hovering_a_menu_title_switches_only_while_a_menu_is_open(cx: &mut TestAppContext) {
+    let app = TestApp::start(cx);
+    let (_, cx) = open_shell(&app, cx);
+    let hover = |label: &str, cx: &mut VisualTestContext| {
+        let center = cx.update(|window, _| window.find_by_label(label).bounds().center());
+        cx.simulate_mouse_move(center, None, Modifiers::default());
+        draw(cx);
+    };
+    let shows =
+        |label: &str, cx: &mut VisualTestContext| cx.update(|window, _| !window.find_all_by_label(label).is_empty());
+
+    hover("Edit", cx);
+    assert!(!shows("Undo", cx));
+
+    click("File", cx);
+    assert!(shows("New spec", cx));
+    hover("Edit", cx);
+    assert!(shows("Undo", cx));
+    assert!(!shows("New spec", cx));
+    hover("File", cx);
+    assert!(shows("New spec", cx));
+    assert!(!shows("Undo", cx));
+
+    hover("Edit", cx);
+    click("Edit", cx);
+    assert!(!shows("Undo", cx));
+    hover("File", cx);
+    assert!(!shows("New spec", cx));
+
+    click("File", cx);
+    cx.simulate_keystrokes("escape");
+    hover("Edit", cx);
+    assert!(!shows("Undo", cx));
+}
+
+#[gpui_kit::test]
 fn the_rail_and_other_screens_switch_the_view(cx: &mut TestAppContext) {
     let app = TestApp::start(cx);
     app.open_text(SPEC, cx);

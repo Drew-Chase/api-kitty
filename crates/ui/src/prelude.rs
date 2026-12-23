@@ -9,7 +9,7 @@ pub use crate::{
     layout::{Notice, card, column, divider, line, section, spacer, toolbar},
     markdown::markdown,
     mascot::{Logo, Mascot, logo, mascot},
-    menu::{ContextMenu, Menu, MenuButton, MenuItem},
+    menu::{ContextMenu, Menu, MenuBar, MenuButton, MenuItem},
     method::MethodLabel,
     pixel::{PixelBox, PixelStyled},
     progress::StepProgress,

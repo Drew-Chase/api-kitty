@@ -14,6 +14,7 @@ use crate::{
     button::FlatButton,
     control::{Handler, InteractionState, Interactive, Step},
     icon::{Icon, icon},
+    layout::line,
     pixel::{CONTROL_HEIGHT, FocusRing, PixelBox, PixelStyled},
     text::{code, label, note, subheading},
     theme::ThemeContext,
@@ -353,12 +354,55 @@ fn menu_item(
 
 enum Trigger {
     Icon(Icon),
-    Title,
+    Title(Entity<OpenTitle>),
     Field {
         icon: Option<Icon>,
         content: AnyElement,
         width: Option<Pixels>,
     },
+}
+
+#[derive(Default)]
+struct OpenTitle(Option<Entity<Flyout>>);
+
+#[derive(IntoElement)]
+pub struct MenuBar {
+    id: ElementId,
+    menus: Vec<(SharedString, Menu)>,
+}
+
+impl MenuBar {
+    pub fn new(id: impl Into<ElementId>) -> Self {
+        Self {
+            id: id.into(),
+            menus: Vec::new(),
+        }
+    }
+
+    pub fn menu(mut self, title: impl Into<SharedString>, menu: Menu) -> Self {
+        self.menus.push((title.into(), menu));
+        self
+    }
+
+    pub fn menus<T: Into<SharedString>>(self, menus: impl IntoIterator<Item = (T, Menu)>) -> Self {
+        menus.into_iter().fold(self, |bar, (title, menu)| bar.menu(title, menu))
+    }
+}
+
+impl RenderOnce for MenuBar {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let open_title = window.use_keyed_state((self.id.clone(), "open"), cx, |_, _| OpenTitle::default());
+        let titles = self
+            .menus
+            .into_iter()
+            .map(|(title, menu)| MenuButton::new(title.clone(), title, Trigger::Title(open_title.clone())).menu(menu));
+        line()
+            .id(self.id)
+            .role(Role::MenuBar)
+            .flex_none()
+            .gap(px(4.))
+            .children(titles)
+    }
 }
 
 #[derive(IntoElement)]
@@ -385,10 +429,6 @@ impl MenuButton {
 
     pub fn icon(id: impl Into<ElementId>, icon: Icon, label: impl Into<SharedString>) -> Self {
         Self::new(id, label, Trigger::Icon(icon)).align_right()
-    }
-
-    pub fn title(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Self {
-        Self::new(id, label, Trigger::Title)
     }
 
     pub fn field(id: impl Into<ElementId>, label: impl Into<SharedString>, content: impl IntoElement) -> Self {
@@ -461,7 +501,16 @@ impl RenderOnce for MenuButton {
                     .size(px(28.))
                     .into_any_element()
             }
-            Trigger::Title => title_trigger(self.id, self.label, is_open, &state, toggle, window, cx),
+            Trigger::Title(open_title) => {
+                let title = TitleTrigger {
+                    id: self.id,
+                    label: self.label,
+                    flyout: flyout.clone(),
+                    open_title,
+                    first_highlight,
+                };
+                title.element(is_open, &state, toggle, window, cx)
+            }
             Trigger::Field { icon, content, width } => {
                 let field = FieldTrigger {
                     id: self.id,
@@ -484,38 +533,74 @@ impl RenderOnce for MenuButton {
     }
 }
 
-fn title_trigger(
+struct TitleTrigger {
     id: ElementId,
-    text: SharedString,
-    is_open: bool,
-    state: &InteractionState,
-    toggle: Handler<gpui_kit::ClickEvent>,
-    window: &Window,
-    cx: &App,
-) -> AnyElement {
-    let colors = cx.colors();
-    let active = is_open || state.is_hovered(cx);
-    div()
-        .id(id)
-        .role(Role::MenuItem)
-        .aria_label(text.clone())
-        .aria_expanded(is_open)
-        .relative()
-        .flex()
-        .flex_none()
-        .items_center()
-        .h(px(28.))
-        .px(px(8.))
-        .cursor_pointer()
-        .text_color(if active { colors.text } else { colors.muted })
-        .when(active, |title| title.bg(colors.hover))
-        .child(subheading(text))
-        .children(FocusRing::Inside.when(state.shows_focus(window, cx), cx))
-        .track_pointer(state)
-        .focus_stop(state, cx)
-        .on_click(move |event, window, cx| toggle(event, window, cx))
-        .test_support()
-        .into_any_element()
+    label: SharedString,
+    flyout: Entity<Flyout>,
+    open_title: Entity<OpenTitle>,
+    first_highlight: Option<usize>,
+}
+
+impl TitleTrigger {
+    fn element(
+        self,
+        is_open: bool,
+        state: &InteractionState,
+        toggle: Handler<gpui_kit::ClickEvent>,
+        window: &Window,
+        cx: &App,
+    ) -> AnyElement {
+        let colors = cx.colors();
+        let active = is_open || state.is_hovered(cx);
+        let (clicked, clicked_title) = (self.flyout.clone(), self.open_title.clone());
+        let (flyout, open_title, first_highlight) = (self.flyout, self.open_title, self.first_highlight);
+        div()
+            .id(self.id)
+            .role(Role::MenuItem)
+            .aria_label(self.label.clone())
+            .aria_expanded(is_open)
+            .relative()
+            .flex()
+            .flex_none()
+            .items_center()
+            .h(px(28.))
+            .px(px(8.))
+            .cursor_pointer()
+            .text_color(if active { colors.text } else { colors.muted })
+            .when(active, |title| title.bg(colors.hover))
+            .child(subheading(self.label))
+            .children(FocusRing::Inside.when(state.shows_focus(window, cx), cx))
+            .track_pointer(state)
+            .focus_stop(state, cx)
+            .on_click(move |event, window, cx| {
+                toggle(event, window, cx);
+                clicked_title.update(cx, |open, _| open.0 = Some(clicked.clone()));
+            })
+            .on_mouse_move(move |event, window, cx| {
+                switch_title(&open_title, &flyout, event.position, first_highlight, window, cx);
+            })
+            .test_support()
+            .into_any_element()
+    }
+}
+
+fn switch_title(
+    open_title: &Entity<OpenTitle>,
+    hovered: &Entity<Flyout>,
+    position: Point<Pixels>,
+    first_highlight: Option<usize>,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let Some(open) = open_title.read(cx).0.clone() else {
+        return;
+    };
+    if open == *hovered || open.read(cx).opened_at.is_none() {
+        return;
+    }
+    open.update(cx, |flyout, cx| flyout.close(window, cx));
+    hovered.update(cx, |flyout, cx| flyout.open(position, first_highlight, window, cx));
+    open_title.update(cx, |open, _| open.0 = Some(hovered.clone()));
 }
 
 struct FieldTrigger {

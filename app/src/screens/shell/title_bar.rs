@@ -17,9 +17,7 @@ const TRAFFIC_LIGHTS_WIDTH: f32 = 72.;
 
 impl Shell {
     pub(super) fn title_bar(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let menus = self
-            .menus(cx)
-            .map(|(title, menu)| MenuButton::title(title, title).menu(menu));
+        let menus = MenuBar::new("menus").menus(self.menus(cx));
         let brand = line()
             .flex_none()
             .h_full()
@@ -40,7 +38,7 @@ impl Shell {
             })
             .when(buttons.is_none(), |bar| bar.pr(px(8.)))
             .child(moves_window(brand, cx))
-            .children(menus)
+            .child(menus)
             .child(moves_window(name, cx))
             .children(self.server_choice(cx))
             .child(search_button(cx))
