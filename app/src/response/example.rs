@@ -82,10 +82,14 @@ fn example_body(answer: &Answer, content_type: &str) -> Result<(Value, bool), Ex
         return Err(ExampleError::Truncated);
     }
     let text = std::str::from_utf8(&response.body).map_err(|_| ExampleError::NotText)?;
-    let parsed = is_json(content_type).then(|| serde_json::from_str(text).ok()).flatten();
-    let mut body = parsed.unwrap_or_else(|| Value::String(text.to_owned()));
-    let hid_secrets = answer.redactor.hide_in_value(&mut body);
-    Ok((body, hid_secrets))
+    let parsed: Option<Value> = is_json(content_type).then(|| serde_json::from_str(text).ok()).flatten();
+    if let Some(mut body) = parsed {
+        let hid_secrets = answer.redactor.hide_in_value(&mut body);
+        return Ok((body, hid_secrets));
+    }
+    let shown = answer.redactor.hide_in_text(text);
+    let hid_secrets = shown != text;
+    Ok((Value::String(shown), hid_secrets))
 }
 
 fn described_response(operation: &Operation, status: u16) -> Option<&Response> {

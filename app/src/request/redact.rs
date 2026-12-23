@@ -1,7 +1,7 @@
 pub(crate) use kitten_http::is_credential_name as is_sensitive_name;
 use kitten_http::{Auth, Secret, fill_path};
 use kitten_spec::{Document, Operation};
-use serde_json::Value;
+use serde_json::{Map, Value};
 use url::Url;
 
 use super::auth::encoded_login;
@@ -95,7 +95,19 @@ impl Redactor {
         shown
     }
 
+    pub fn hide_in_text(&self, text: &str) -> String {
+        match is_sensitive_name(text) {
+            true => HIDDEN.to_owned(),
+            false => self.hide(text),
+        }
+    }
+
     pub fn hide_in_value(&self, value: &mut Value) -> bool {
+        let named = replace_sensitive_entries(value, HIDDEN);
+        self.hide_known(value) | named
+    }
+
+    fn hide_known(&self, value: &mut Value) -> bool {
         match value {
             Value::String(text) => {
                 let shown = self.hide(text);
@@ -104,15 +116,35 @@ impl Redactor {
                 changed
             }
             Value::Array(items) => {
-                let hidden = items.iter_mut().map(|item| self.hide_in_value(item));
+                let hidden = items.iter_mut().map(|item| self.hide_known(item));
                 hidden.fold(false, |any, changed| any | changed)
             }
             Value::Object(entries) => {
-                let hidden = entries.iter_mut().map(|(_, entry)| self.hide_in_value(entry));
-                hidden.fold(false, |any, changed| any | changed)
+                let hidden = entries.iter_mut().map(|(_, entry)| self.hide_known(entry));
+                let changed = hidden.fold(false, |any, changed| any | changed);
+                self.hide_in_keys(entries) | changed
             }
-            _ => false,
+            Value::Number(number) => {
+                let written = number.to_string();
+                let changed = self.hide(&written) != written;
+                if changed {
+                    *value = Value::String(HIDDEN.to_owned());
+                }
+                changed
+            }
+            Value::Null | Value::Bool(_) => false,
         }
+    }
+
+    fn hide_in_keys(&self, entries: &mut Map<String, Value>) -> bool {
+        if entries.keys().all(|key| self.hide(key) == *key) {
+            return false;
+        }
+        for (key, entry) in std::mem::take(entries) {
+            let key = unused_key(entries, self.hide(&key));
+            entries.insert(key, entry);
+        }
+        true
     }
 
     pub fn path(&self, spec: &Document, operation: &Operation, draft: &RequestDraft) -> String {
@@ -214,12 +246,22 @@ impl Cleaner<'_> {
             self.hides_values = true;
             return String::new();
         };
-        if !blank_sensitive_entries(&mut value) {
+        if !replace_sensitive_entries(&mut value, "") {
             return text;
         }
         self.hides_values = true;
         serde_json::to_string_pretty(&value).unwrap_or_default()
     }
+}
+
+fn unused_key(entries: &Map<String, Value>, wanted: String) -> String {
+    let mut key = wanted.clone();
+    let mut number = 1;
+    while entries.contains_key(&key) {
+        number += 1;
+        key = format!("{wanted} {number}");
+    }
+    key
 }
 
 fn is_distinctive(form: &str) -> bool {
@@ -267,27 +309,27 @@ fn is_secret(parameter: &ParameterDraft) -> bool {
     parameter.sensitive || is_sensitive_name(&parameter.name)
 }
 
-fn blank_sensitive_entries(value: &mut Value) -> bool {
-    let mut blanked = false;
+fn replace_sensitive_entries(value: &mut Value, replacement: &str) -> bool {
+    let mut replaced = false;
     match value {
         Value::Array(items) => {
             for item in items {
-                blanked |= blank_sensitive_entries(item);
+                replaced |= replace_sensitive_entries(item, replacement);
             }
         }
         Value::Object(entries) => {
             for (name, entry) in entries.iter_mut() {
-                if is_sensitive_name(name) && !entry.is_null() {
-                    *entry = Value::String(String::new());
-                    blanked = true;
-                } else {
-                    blanked |= blank_sensitive_entries(entry);
+                if !is_sensitive_name(name) {
+                    replaced |= replace_sensitive_entries(entry, replacement);
+                } else if !entry.is_null() && *entry != "" && entry != replacement {
+                    *entry = Value::String(replacement.to_owned());
+                    replaced = true;
                 }
             }
         }
         _ => {}
     }
-    blanked
+    replaced
 }
 
 fn auth_forms(auth: &Auth) -> Vec<String> {

@@ -271,7 +271,9 @@ On macOS, Ctrl is Cmd except in Shift+Esc. A view that handles an action with `.
   escapes such as `%20` or `\n` all count as an edge.
 - **A Basic user name isn't a secret when it has a password.** Without one it is, because some APIs take their key as the
   user name. The encoded `user:password` is always hidden.
-- **"Save as example" hides known secrets** that the server echoed back. `SavedExample::hid_secrets` tells the user.
+- **"Save as example" hides known secrets** that the server echoed back, in names and numbers too, and every value with
+  a name such as `token`, because a login response holds one the app has never seen. A body that isn't JSON but may hold
+  one is hidden as a whole. `SavedExample::hid_secrets` tells the user.
 - **The request drafts have no `Debug`**, so they can't end up in a log.
 - **A spec without a file keeps its local data in memory.** Saving it moves the data to the new file's name. "Save as"
   copies it, except for credentials that were not loaded yet, which have to be typed again.

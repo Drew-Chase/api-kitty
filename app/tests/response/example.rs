@@ -89,6 +89,50 @@ fn refuses_responses_that_make_no_example() {
 }
 
 #[test]
+fn secrets_the_app_has_never_seen_stay_out_of_the_spec() {
+    let mut spec = spec(SPEC);
+    let body = "{\"name\":\"Mochi\",\"access_token\":\"eyJabc\",\"more\":[{\"clientSecret\":77001}],\"token\":null}";
+    let saved = save(&mut spec, &answer(200, body), "login").unwrap();
+    assert!(saved.hid_secrets);
+    let expected = json!({
+        "name": "Mochi", "access_token": "hidden", "more": [{ "clientSecret": "hidden" }], "token": null
+    });
+    assert_eq!(spec.get(&saved.pointer).unwrap()["value"], expected);
+}
+
+#[test]
+fn a_text_body_that_may_hold_a_secret_is_left_out() {
+    let mut spec = spec(SPEC);
+    let mut form = answer(200, "access_token=eyJabc&expires_in=60");
+    form.response.headers = vec![(
+        "content-type".to_owned(),
+        "application/x-www-form-urlencoded".to_owned(),
+    )];
+    assert!(save(&mut spec, &form, "form").unwrap().hid_secrets);
+    assert!(!spec.text().contains("eyJabc"));
+    assert!(
+        !save(&mut spec, &answer(200, "\"plain words\""), "words")
+            .unwrap()
+            .hid_secrets
+    );
+}
+
+#[test]
+fn known_secrets_are_hidden_in_keys_and_numbers() {
+    let mut spec = spec(SPEC);
+    let redactor = Redactor::new(&[Secret::new("sk-live-123"), Secret::new("12345678")]);
+    let body = "{\"keys\":{\"sk-live-123\":{\"a\":1},\"x sk-live-123\":2,\"hidden\":3},\"pin\":12345678}";
+    let mut answer = answer(200, body);
+    answer.redactor = redactor;
+    let saved = save(&mut spec, &answer, "keys").unwrap();
+    assert!(saved.hid_secrets);
+    let expected = json!({
+        "keys": { "hidden": { "a": 1 }, "x hidden": 2, "hidden 2": 3 }, "pin": "hidden"
+    });
+    assert_eq!(spec.get(&saved.pointer).unwrap()["value"], expected);
+}
+
+#[test]
 fn earlier_examples_survive_beside_a_single_one() {
     let mut spec = spec(&SPEC.replace(
         "              schema: { $ref: '#/components/schemas/Cat' }\n  /visits:",
