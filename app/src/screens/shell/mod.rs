@@ -1,4 +1,5 @@
 mod commands;
+mod disk_notice;
 mod menus;
 mod overlay;
 mod rail;
@@ -179,7 +180,14 @@ impl Focusable for Shell {
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let stage = if self.state.active_document(cx).is_some() {
-            div().flex_1().min_w_0().min_h_0().child(self.workbench.clone())
+            div()
+                .flex()
+                .flex_col()
+                .flex_1()
+                .min_w_0()
+                .min_h_0()
+                .children(self.disk_notice(cx))
+                .child(div().flex_1().min_w_0().min_h_0().child(self.workbench.clone()))
         } else {
             frame::stage().child(self.welcome.clone())
         };

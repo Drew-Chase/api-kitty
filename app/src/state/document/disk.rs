@@ -1,121 +1,128 @@
+use std::io::{self, ErrorKind};
 use std::path::Path;
+use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use gpui_kit::{Context, Task};
-use kitten_spec::Document;
 
-use super::{DocumentEvent, OpenDocument};
+use super::editing::Update;
+use super::{ChangeOrigin, DocumentEvent, OpenDocument};
 use crate::state::Snapshot;
+use crate::worker::Reply;
 
-const CHECK_INTERVAL: Duration = Duration::from_secs(2);
+const CHECK_INTERVAL: Duration = Duration::from_secs(1);
+const SETTLE_INTERVAL: Duration = Duration::from_millis(250);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DiskState {
     NeverSaved,
     InSync,
     Changed,
+    Unreadable,
     Missing,
 }
 
-#[derive(Clone, PartialEq, Eq)]
-struct Stamp {
-    modified: Option<SystemTime>,
-    length: u64,
-}
-
-struct Look {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct DiskReport {
+    pub state: DiskState,
     stamp: Option<Stamp>,
-    state: Option<DiskState>,
 }
 
-impl DiskState {
-    pub(super) fn of(snapshot: &Snapshot) -> Self {
-        match snapshot.document.path() {
-            Some(_) => Self::InSync,
-            None => Self::NeverSaved,
-        }
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum Stamp {
+    Missing,
+    Written { modified: Option<SystemTime>, length: u64 },
+}
+
+impl DiskReport {
+    pub fn new(state: DiskState, stamp: Option<Stamp>) -> Self {
+        Self { state, stamp }
     }
 
-    fn compare(document: &Document) -> Option<Self> {
-        let Some(path) = document.path() else {
-            return Some(Self::NeverSaved);
+    pub fn of(snapshot: &Snapshot) -> Self {
+        let state = match snapshot.document.path() {
+            Some(_) => DiskState::InSync,
+            None => DiskState::NeverSaved,
         };
-        if !path.exists() {
-            return Some(Self::Missing);
-        }
-        match document.changed_on_disk() {
-            Ok(true) => Some(Self::Changed),
-            Ok(false) => Some(Self::InSync),
-            Err(error) => {
-                tracing::warn!(%error, "the open spec could not be compared with its file");
-                None
-            }
-        }
+        Self::new(state, None)
     }
 }
 
 impl Stamp {
-    fn of(path: &Path) -> Option<Self> {
-        let metadata = std::fs::metadata(path).ok()?;
-        Some(Self {
-            modified: metadata.modified().ok(),
-            length: metadata.len(),
-        })
+    pub fn of(path: &Path) -> io::Result<Self> {
+        match std::fs::metadata(path) {
+            Ok(metadata) => Ok(Self::Written {
+                modified: metadata.modified().ok(),
+                length: metadata.len(),
+            }),
+            Err(error) if error.kind() == ErrorKind::NotFound => Ok(Self::Missing),
+            Err(error) => Err(error),
+        }
+    }
+
+    pub fn is_missing(&self) -> bool {
+        *self == Self::Missing
     }
 }
 
 impl OpenDocument {
     pub fn disk_state(&self) -> DiskState {
-        self.disk
+        self.disk.state
     }
 
-    pub fn check_disk(&mut self, cx: &mut Context<Self>) {
-        let checked = self.worker.run(|head| DiskState::compare(head.document()));
-        cx.spawn(async move |document, cx| {
-            if let Some(Some(state)) = checked.wait().await {
-                let _ = document.update(cx, |document, cx| document.show_disk_state(state, cx));
-            }
-        })
-        .detach();
+    pub fn disk_warning(&self) -> Option<DiskState> {
+        let needs_attention = matches!(
+            self.disk.state,
+            DiskState::Changed | DiskState::Unreadable | DiskState::Missing
+        );
+        let is_dismissed = self.dismissed_disk.as_ref() == Some(&self.disk);
+        (needs_attention && !is_dismissed).then_some(self.disk.state)
+    }
+
+    pub fn dismiss_disk_warning(&mut self, cx: &mut Context<Self>) {
+        self.dismissed_disk = Some(self.disk.clone());
+        self.announce(DocumentEvent::StatusChanged, cx);
     }
 
     pub(super) fn watch_disk(cx: &mut Context<Self>) -> Task<()> {
         cx.spawn(async move |document, cx| {
-            let mut last_stamp = None;
+            let mut delay = CHECK_INTERVAL;
             loop {
-                cx.background_executor().timer(CHECK_INTERVAL).await;
-                let known = last_stamp.take();
-                let looking = document.update(cx, |document, _| {
-                    document.worker.run(move |head| look(head.document(), known))
-                });
-                let Ok(looking) = looking else { return };
-                let Some(look) = looking.wait().await else { return };
-                last_stamp = look.stamp;
-                if let Some(state) = look.state {
-                    let _ = document.update(cx, |document, cx| document.show_disk_state(state, cx));
-                }
+                cx.background_executor().timer(delay).await;
+                let Ok(looking) = document.update(cx, |document, _| document.look_at_disk()) else {
+                    return;
+                };
+                let Some(is_settled) = looking.wait().await else { return };
+                delay = if is_settled { CHECK_INTERVAL } else { SETTLE_INTERVAL };
             }
         })
     }
 
-    pub(super) fn show_disk_state(&mut self, state: DiskState, cx: &mut Context<Self>) {
-        if self.disk != state {
-            self.disk = state;
-            self.announce(DocumentEvent::StatusChanged, cx);
-        }
+    fn look_at_disk(&self) -> Reply<bool> {
+        let may_load = !self.has_pending_source();
+        let updates = self.updates.clone();
+        self.worker.run(move |head| {
+            let known = head.disk.clone();
+            let look = head.look(may_load);
+            if look.is_loaded || head.disk != known {
+                let _ = updates.try_send(Update {
+                    snapshot: look.is_loaded.then(|| Arc::clone(&head.current)),
+                    origin: ChangeOrigin::Disk,
+                    disk: head.disk.clone(),
+                    done: Box::new(|| {}),
+                });
+            }
+            look.is_settled
+        })
     }
-}
 
-fn look(document: &Document, known: Option<Stamp>) -> Look {
-    let stamp = document.path().and_then(Stamp::of);
-    let is_same_file = stamp.is_some() && stamp == known;
-    Look {
-        state: if is_same_file {
-            None
-        } else {
-            DiskState::compare(document)
-        },
-        stamp,
+    pub(super) fn follow_disk_report(&mut self, disk: DiskReport) -> bool {
+        let is_new = self.disk != disk;
+        if disk.state == DiskState::InSync {
+            self.dismissed_disk = None;
+        }
+        self.disk = disk;
+        is_new
     }
 }
 

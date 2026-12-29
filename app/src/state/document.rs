@@ -3,6 +3,7 @@ mod disk;
 mod drafts;
 mod editing;
 mod examples;
+mod head;
 mod history;
 mod navigation;
 mod problems;
@@ -30,7 +31,9 @@ pub use editing::{ChangeOrigin, EditError};
 pub use history::Resend;
 pub use saving::SaveOutcome;
 
-use editing::{Head, Update};
+use disk::DiskReport;
+use editing::{PendingSource, Update};
+use head::Head;
 use sending::InFlight;
 
 const UNTITLED: &str = "Untitled";
@@ -76,12 +79,13 @@ pub struct OpenDocument {
     snapshot: Arc<Snapshot>,
     saved: Arc<Snapshot>,
     local_path: Option<PathBuf>,
-    pending_source: Option<String>,
+    pending_source: Option<PendingSource>,
     source_timer: Option<Task<()>>,
     problems: Arc<[Problem]>,
     problems_revision: Option<u64>,
     problems_task: Option<Task<()>>,
-    disk: DiskState,
+    disk: DiskReport,
+    dismissed_disk: Option<DiskReport>,
     _disk_watch: Task<()>,
     sessions: HashMap<OperationKey, Entity<RequestSession>>,
     in_flight: HashMap<EntityId, InFlight>,
@@ -120,7 +124,8 @@ impl OpenDocument {
             problems: Arc::from([]),
             problems_revision: None,
             problems_task: None,
-            disk: DiskState::of(&snapshot),
+            disk: DiskReport::of(&snapshot),
+            dismissed_disk: None,
             _disk_watch: Self::watch_disk(cx),
             sessions: HashMap::new(),
             in_flight: HashMap::new(),
@@ -176,7 +181,7 @@ impl OpenDocument {
     }
 
     pub fn is_dirty(&self) -> bool {
-        self.snapshot.is_dirty || self.pending_source.is_some()
+        self.snapshot.is_dirty || self.pending_source.is_some() || self.disk.state == DiskState::Missing
     }
 
     pub fn vault(&self) -> &Entity<Vault> {

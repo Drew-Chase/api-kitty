@@ -4,7 +4,8 @@ use async_channel::bounded;
 use gpui_kit::{Context, Task};
 use kitten_spec::{Document, SpecError};
 
-use super::{ChangeOrigin, DiskState, DocumentEvent, OpenDocument};
+use super::head::Head;
+use super::{ChangeOrigin, DocumentEvent, OpenDocument};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SaveOutcome {
@@ -34,13 +35,13 @@ impl OpenDocument {
     pub fn reload(&mut self, cx: &mut Context<Self>) {
         self.pending_source = None;
         self.source_timer = None;
-        let reloaded = self.change(ChangeOrigin::Disk, Document::reload, cx);
+        let reloaded = self.change_head(ChangeOrigin::Disk, Head::reload, cx);
         cx.spawn(async move |document, cx| {
             let outcome = reloaded.await;
-            let _ = document.update(cx, |document, cx| match outcome {
-                Some(Ok(())) => document.show_disk_state(DiskState::InSync, cx),
-                Some(Err(error)) => document.fail(error.to_string(), cx),
-                None => {}
+            let _ = document.update(cx, |document, cx| {
+                if let Some(Err(error)) = outcome {
+                    document.fail(error.to_string(), cx);
+                }
             });
         })
         .detach();
@@ -52,7 +53,7 @@ impl OpenDocument {
         cx: &mut Context<Self>,
     ) -> Task<SaveOutcome> {
         self.flush_source(cx);
-        let written = self.change(ChangeOrigin::Disk, write, cx);
+        let written = self.change_head(ChangeOrigin::Disk, |head| head.write(write), cx);
         let (answer, outcome) = bounded(1);
         cx.spawn(async move |document, cx| {
             let result = written.await;
@@ -67,13 +68,11 @@ impl OpenDocument {
         match result {
             Some(Ok(())) => {
                 self.adopt_path(cx);
-                self.show_disk_state(DiskState::InSync, cx);
                 self.announce(DocumentEvent::Saved, cx);
                 SaveOutcome::Saved
             }
             Some(Err(SpecError::NoPath)) => SaveOutcome::NeedsPath,
             Some(Err(SpecError::ChangedOnDisk(_))) => {
-                self.show_disk_state(DiskState::Changed, cx);
                 self.announce(DocumentEvent::SaveConflict, cx);
                 SaveOutcome::ChangedOnDisk
             }

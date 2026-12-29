@@ -7,6 +7,8 @@ use kitten_spec::{Document, Fix, Method, Pointer, SpecError};
 use serde_json::Value;
 use thiserror::Error;
 
+use super::disk::DiskReport;
+use super::head::Head;
 use super::{DocumentEvent, OpenDocument};
 use crate::state::{OperationKey, Snapshot};
 
@@ -29,33 +31,16 @@ pub enum EditError {
     Closed,
 }
 
-pub(super) struct Head {
-    current: Arc<Snapshot>,
+pub(super) struct PendingSource {
+    text: String,
+    typed_over: u64,
 }
 
 pub(super) struct Update {
-    snapshot: Option<Arc<Snapshot>>,
-    origin: ChangeOrigin,
-    done: Box<dyn FnOnce() + Send>,
-}
-
-impl Head {
-    pub fn new(current: Arc<Snapshot>) -> Self {
-        Self { current }
-    }
-
-    pub fn document(&self) -> &Document {
-        &self.current.document
-    }
-
-    fn apply<T, E>(&mut self, change: impl FnOnce(&mut Document) -> Result<T, E>) -> Result<T, E> {
-        let mut next = self.current.document.clone();
-        let outcome = change(&mut next)?;
-        let is_edited = next.text() != self.current.document.text();
-        let revision = self.current.revision + u64::from(is_edited);
-        self.current = Arc::new(Snapshot::new(next, revision));
-        Ok(outcome)
-    }
+    pub snapshot: Option<Arc<Snapshot>>,
+    pub origin: ChangeOrigin,
+    pub disk: DiskReport,
+    pub done: Box<dyn FnOnce() + Send>,
 }
 
 impl OpenDocument {
@@ -129,7 +114,11 @@ impl OpenDocument {
 
     pub fn type_source(&mut self, text: impl Into<String>, cx: &mut Context<Self>) {
         let was_dirty = self.is_dirty();
-        self.pending_source = Some(text.into());
+        let typed_over = self.pending_source.as_ref().map(|pending| pending.typed_over);
+        self.pending_source = Some(PendingSource {
+            text: text.into(),
+            typed_over: typed_over.unwrap_or(self.snapshot.revision),
+        });
         let delay = cx.background_executor().timer(SOURCE_DELAY);
         self.source_timer = Some(cx.spawn(async move |document, cx| {
             delay.await;
@@ -145,11 +134,17 @@ impl OpenDocument {
     }
 
     pub(super) fn flush_source(&mut self, cx: &mut Context<Self>) {
-        let Some(text) = self.pending_source.take() else { return };
+        let Some(PendingSource { text, typed_over }) = self.pending_source.take() else {
+            return;
+        };
         if let Some(timer) = self.source_timer.take() {
             timer.detach();
         }
-        self.write_text(ChangeOrigin::Source, move |spec| spec.set_text(text), cx);
+        let typed = move |head: &mut Head| {
+            head.type_source(text, typed_over);
+            Ok::<_, SpecError>(())
+        };
+        drop(self.change_head(ChangeOrigin::Source, typed, cx));
     }
 
     fn write_text(
@@ -176,15 +171,35 @@ impl OpenDocument {
         T: Send + 'static,
         E: Send + 'static,
     {
+        self.change_head(origin, move |head| head.apply(change), cx)
+    }
+
+    pub(super) fn change_head<T, E>(
+        &mut self,
+        origin: ChangeOrigin,
+        change: impl FnOnce(&mut Head) -> Result<T, E> + Send + 'static,
+        cx: &mut Context<Self>,
+    ) -> Task<Option<Result<T, E>>>
+    where
+        T: Send + 'static,
+        E: Send + 'static,
+    {
         let updates = self.updates.clone();
         let (answer, outcome) = bounded(1);
         self.worker.run(move |head| {
-            let outcome = head.apply(change);
+            let outcome = change(head);
             let snapshot = outcome.is_ok().then(|| Arc::clone(&head.current));
+            let origin = head.origin_or(origin);
+            let disk = head.disk.clone();
             let done = Box::new(move || {
                 let _ = answer.try_send(outcome);
             });
-            let _ = updates.try_send(Update { snapshot, origin, done });
+            let _ = updates.try_send(Update {
+                snapshot,
+                origin,
+                disk,
+                done,
+            });
         });
         cx.background_spawn(async move { outcome.recv().await.ok() })
     }
@@ -208,10 +223,11 @@ impl OpenDocument {
         self.flush_source(cx);
         let updates = self.updates.clone();
         let (answer, settled) = bounded(1);
-        self.worker.run(move |_| {
+        self.worker.run(move |head| {
             let _ = updates.try_send(Update {
                 snapshot: None,
                 origin: ChangeOrigin::Form,
+                disk: head.disk.clone(),
                 done: Box::new(move || {
                     let _ = answer.try_send(());
                 }),
@@ -245,8 +261,11 @@ impl OpenDocument {
     }
 
     fn accept(&mut self, update: Update, cx: &mut Context<Self>) {
-        if let Some(snapshot) = update.snapshot {
-            self.show(snapshot, update.origin, cx);
+        let is_new_report = self.follow_disk_report(update.disk);
+        match update.snapshot {
+            Some(snapshot) => self.show(snapshot, update.origin, cx),
+            None if is_new_report => self.announce(DocumentEvent::StatusChanged, cx),
+            None => {}
         }
         (update.done)();
     }
