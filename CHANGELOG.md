@@ -7,6 +7,18 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added
+
+- When another program changes an open spec, the app loads the new contents by itself. **Undo** brings the previous version
+  back.
+- If you have unsaved edits when that happens, they are kept, and a message lets you load the file or keep your edits.
+- A message says when an open spec was deleted, moved or renamed. The spec then counts as unsaved, so closing it asks first.
+
+### Changed
+
+- A file that is empty, broken or only half written is not loaded over the version you have open. The app says so, and
+  loads the file once it works again.
+
 ## [0.3.0] - 2026-12-23
 
 Imported collections are saved where you choose, and specs can have a display name.

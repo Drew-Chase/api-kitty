@@ -153,7 +153,9 @@ One per open spec.
 | `spec()` | The `kitten_spec::Document`, for `get`, `resolve`, `text`, `position` and so on |
 | `snapshot()` | An `Arc` of both, to take to a background task |
 | `revision()` | Goes up with every change to the text |
-| `path()`, `file_name()`, `is_dirty()`, `disk_state()` | |
+| `path()`, `file_name()`, `disk_state()` | |
+| `is_dirty()` | There are unsaved edits, or the file is gone |
+| `disk_warning()` | What the shell warns about: `Changed` with unsaved edits, `Unreadable` or `Missing` |
 | `problems()`, `problem_count(severity)`, `is_checking_problems()` | |
 | `is_operation_changed(key)` | Whether one operation differs from the saved file. Cheap enough to call on every draw |
 | `unsaved_changes()` | What the unsaved changes dialog lists. Compares two specs, so don't call it on every draw |
@@ -172,12 +174,16 @@ One per open spec.
 | `type_source(text)` | The source view's text. Applied 300 ms after the last keystroke |
 | `save_response_as_example(&key, name)` | `Task<Result<SavedExample, ExampleError>>` |
 | `overwrite()`, `reload()` | Answers to a save conflict |
+| `dismiss_disk_warning()` | Hides the warning until the file changes again. Saving still asks |
 
 Edits run on a background thread, in order. The new text isn't there when the method returns: wait for
 `Changed(origin)`.
 
 **Source view:** ignore `Changed(ChangeOrigin::Source)`, because that is the user's own typing. On any other origin,
 replace the editor's text with `spec().text()`, unless `has_pending_source()`.
+
+**Changes by other programs:** the file is looked at every second. A change is loaded once the file has stopped changing,
+and arrives as `Changed(ChangeOrigin::Disk)`. Forms must keep text that is still being typed, as for any other change.
 
 **Forms:** keep the text being typed in the field, and call `set` when the field loses focus or the user pauses. Each
 `set` is one undo step.
@@ -275,6 +281,10 @@ On macOS, Ctrl is Cmd except in Shift+Esc. A view that handles an action with `.
 
 ## Why it works this way
 
+- **The file is looked at every second instead of through system events.** That needs no extra library, and works the same
+  for network folders and for editors that save by replacing the file. Only the date and size are read, unless they changed.
+- **Typing can cross a reload.** Source text is sent with the revision it was typed over. If the file was reloaded in
+  between, the text is kept but still counts as a conflict, so saving asks before replacing the other program's change.
 - **Each credential belongs to one server address.** A token typed for staging is never sent to another host. Changing
   the address, a server variable included, asks for the credential again.
 - **The names of saved secrets are kept in local data**, because a keychain can't be listed. That is how "Forget local
