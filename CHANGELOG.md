@@ -7,15 +7,16 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-29
+
+Specs changed by another program are loaded by themselves, without losing your edits.
+
 ### Added
 
 - When another program changes an open spec, the app loads the new contents by itself. **Undo** brings the previous version
   back.
 - If you have unsaved edits when that happens, they are kept, and a message lets you load the file or keep your edits.
 - A message says when an open spec was deleted, moved or renamed. The spec then counts as unsaved, so closing it asks first.
-
-### Changed
-
 - A file that is empty, broken or only half written is not loaded over the version you have open. The app says so, and
   loads the file once it works again.
 
@@ -87,7 +88,8 @@ document. The packages are not signed yet, so Windows and macOS may warn you the
 - Packages for Windows, macOS and Linux on x86-64 and ARM64: `setup.exe`, `setup.msi` and portable zip for Windows,
   `.dmg` and portable zip for macOS, and `.deb`, `.rpm`, AppImage, Flatpak and `tar.gz` for Linux.
 
-[Unreleased]: https://github.com/drew-chase/api-kitty/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/drew-chase/api-kitty/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/drew-chase/api-kitty/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/drew-chase/api-kitty/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/drew-chase/api-kitty/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/drew-chase/api-kitty/releases/tag/v0.1.0
