@@ -11,7 +11,7 @@ mod refactor;
 mod references;
 mod syntax;
 
-pub use document::{Document, parse_value};
+pub use document::{DiskChange, Document, parse_value};
 pub use error::SpecError;
 pub use model::{
     MediaType, Method, NamedSchema, OpenApiVersion, Operation, Parameter, ParameterLocation, RequestBody, Response,

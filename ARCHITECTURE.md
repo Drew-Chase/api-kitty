@@ -78,6 +78,9 @@ impl Document {
     pub fn is_dirty(&self) -> bool;
     pub fn changed_on_disk(&self) -> Result<bool, SpecError>;
     pub fn reload(&mut self) -> Result<(), SpecError>;
+    pub fn follow_disk(&mut self) -> Result<DiskChange, SpecError>;
+    pub fn saved_text(&self) -> &str;
+    pub fn set_text_over(&mut self, text: impl Into<String>, saved_text: impl Into<String>);
     pub fn undo(&mut self) -> bool;
     pub fn redo(&mut self) -> bool;
     pub fn can_undo(&self) -> bool;
@@ -107,6 +110,7 @@ impl Document {
     pub fn apply_fix(&mut self, fix: &Fix) -> Result<(), SpecError>;
 }
 
+pub enum DiskChange { None, Loaded, HeldBack }
 pub const NAME_KEY: &str;
 pub fn parse_value(text: &str, format: Format) -> Result<serde_json::Value, SpecError>;
 
@@ -133,6 +137,8 @@ Lines count from 1. A document with a syntax error keeps its last good `value`, 
 What the app must do:
 
 - When `save` returns `ChangedOnDisk`, offer to reload or to `overwrite`.
+- Call `follow_disk` when the file may have changed. It loads the new contents as one undo step, returns `HeldBack` instead when there are unsaved edits, and fails without changing anything when the file is empty, broken or unreadable. `reload` drops the edits and accepts a broken file.
+- When text was typed over a version that has since been reloaded, pass it to `set_text_over` with that version's `saved_text`, so `save` still notices the other program's change.
 - Treat pointers in `Operation`, `Parameter` and `Response` as resolved: editing a shared parameter edits the component. Say so in the form.
 - Debounce `set_text`. Each call reads the whole file again and is one undo step.
 - Compute `problems` off the UI thread, and call `usages_of` for one schema at a time. `schema_uses` counts every schema's uses in one pass, but don't call it on every redraw.

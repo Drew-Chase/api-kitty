@@ -23,6 +23,13 @@ pub struct Document {
     history: History,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DiskChange {
+    None,
+    Loaded,
+    HeldBack,
+}
+
 impl Document {
     pub fn parse(text: impl Into<String>, format: Format) -> Result<Self, SpecError> {
         let text = text.into();
@@ -162,6 +169,50 @@ impl Document {
         self.saved_text = text.clone();
         self.set_text(text);
         Ok(())
+    }
+
+    pub fn follow_disk(&mut self) -> Result<DiskChange, SpecError> {
+        let path = self.path.as_deref().ok_or(SpecError::NoPath)?;
+        let text = files::read(path)?;
+        if text == self.saved_text {
+            return Ok(DiskChange::None);
+        }
+        if text == self.text {
+            self.saved_text = text;
+            return Ok(DiskChange::Loaded);
+        }
+        if self.is_dirty() {
+            return Ok(DiskChange::HeldBack);
+        }
+        let parsed = self.parse_whole(&text)?;
+        self.history.record(&self.text, &text);
+        self.saved_text = text.clone();
+        self.text = text;
+        self.accept(parsed);
+        Ok(DiskChange::Loaded)
+    }
+
+    fn parse_whole(&self, text: &str) -> Result<Parsed, SpecError> {
+        let parsed = syntax::parse(text, self.format).map_err(|error| syntax_failure(text, error))?;
+        if parsed.value.get("swagger").is_some() {
+            return Err(SpecError::Swagger2);
+        }
+        if !parsed.value.is_object() {
+            return Err(SpecError::Syntax {
+                line: 1,
+                message: "The file is empty or isn't a spec.".to_owned(),
+            });
+        }
+        Ok(parsed)
+    }
+
+    pub fn saved_text(&self) -> &str {
+        &self.saved_text
+    }
+
+    pub fn set_text_over(&mut self, text: impl Into<String>, saved_text: impl Into<String>) {
+        self.saved_text = saved_text.into();
+        self.set_text(text);
     }
 
     pub fn undo(&mut self) -> bool {
@@ -323,10 +374,14 @@ impl Document {
 pub fn parse_value(text: &str, format: Format) -> Result<Value, SpecError> {
     syntax::parse(text, format)
         .map(|parsed| parsed.value)
-        .map_err(|error| SpecError::Syntax {
-            line: LineIndex::new(text).line_at(error.offset.min(text.len())),
-            message: error.message,
-        })
+        .map_err(|error| syntax_failure(text, error))
+}
+
+fn syntax_failure(text: &str, error: SyntaxError) -> SpecError {
+    SpecError::Syntax {
+        line: LineIndex::new(text).line_at(error.offset.min(text.len())),
+        message: error.message,
+    }
 }
 
 fn syntax_problem(text: &str, error: SyntaxError) -> Problem {

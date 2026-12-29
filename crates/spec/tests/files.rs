@@ -2,7 +2,7 @@ use std::{fs, path::Path};
 
 use serde_json::json;
 
-use crate::{Document, Format, SpecError, whisker_cafe::at};
+use crate::{DiskChange, Document, Format, SpecError, whisker_cafe::at};
 
 const SPEC: &str = "openapi: 3.1.0 # version\r\ninfo: {title: A, version: '1'}";
 
@@ -54,6 +54,78 @@ fn reloading_can_be_undone() {
     assert!(document.undo());
     assert_eq!(document.text(), SPEC);
     assert!(document.is_dirty());
+}
+
+#[test]
+fn a_change_on_disk_is_followed_and_can_be_undone() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = spec_in(folder.path(), "spec.yaml");
+    let mut document = Document::open(&path).unwrap();
+    assert_eq!(document.follow_disk().unwrap(), DiskChange::None);
+    let theirs = SPEC.replace("title: A", "title: Theirs");
+    fs::write(&path, &theirs).unwrap();
+    assert_eq!(document.follow_disk().unwrap(), DiskChange::Loaded);
+    assert_eq!(document.text(), theirs);
+    assert_eq!(document.get(&at("/info/title")), Some(&json!("Theirs")));
+    assert!(!document.is_dirty());
+    assert!(document.undo());
+    assert_eq!(document.text(), SPEC);
+    assert!(document.is_dirty());
+}
+
+#[test]
+fn unsaved_edits_hold_back_a_change_on_disk() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = spec_in(folder.path(), "spec.yaml");
+    let mut document = Document::open(&path).unwrap();
+    document.set(&at("/info/title"), json!("Mine")).unwrap();
+    fs::write(&path, SPEC.replace("title: A", "title: Theirs")).unwrap();
+    assert_eq!(document.follow_disk().unwrap(), DiskChange::HeldBack);
+    assert_eq!(document.get(&at("/info/title")), Some(&json!("Mine")));
+    assert!(matches!(document.save(), Err(SpecError::ChangedOnDisk(_))));
+    fs::write(&path, document.text()).unwrap();
+    assert_eq!(document.follow_disk().unwrap(), DiskChange::Loaded);
+    assert!(!document.is_dirty());
+}
+
+#[test]
+fn broken_contents_on_disk_are_not_followed() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("spec.json");
+    let good = r#"{"openapi": "3.1.0", "info": {"title": "A"}}"#;
+    fs::write(&path, good).unwrap();
+    let mut document = Document::open(&path).unwrap();
+    let broken: [&[u8]; 5] = [
+        b"",
+        br#"{"openapi": "3.1.0", "info": {"ti"#,
+        b"[]",
+        br#"{"swagger": "2.0"}"#,
+        &[0xff, 0x00],
+    ];
+    for contents in broken {
+        fs::write(&path, contents).unwrap();
+        assert!(document.follow_disk().is_err());
+        assert_eq!(document.text(), good);
+        assert!(!document.is_dirty());
+        assert!(!document.can_undo());
+    }
+    fs::remove_file(&path).unwrap();
+    assert!(document.follow_disk().is_err());
+    assert_eq!(document.text(), good);
+}
+
+#[test]
+fn text_typed_over_an_older_version_still_conflicts_with_the_file() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = spec_in(folder.path(), "spec.yaml");
+    let mut document = Document::open(&path).unwrap();
+    let before = document.saved_text().to_owned();
+    let theirs = SPEC.replace("title: A", "title: Theirs");
+    fs::write(&path, &theirs).unwrap();
+    document.follow_disk().unwrap();
+    document.set_text_over(SPEC.replace("title: A", "title: Mine"), before);
+    assert!(matches!(document.save(), Err(SpecError::ChangedOnDisk(_))));
+    assert_eq!(fs::read_to_string(&path).unwrap(), theirs);
 }
 
 #[test]
